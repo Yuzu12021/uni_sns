@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import { Suspense } from "react";
 import "./globals.css";
+
 import Header from "../components/Header";
 import FloatingNav from "../components/FloatingNav";
 
@@ -17,9 +18,12 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "uni_sns | 学生のゲーム制作マッチング",
+  title: {
+    default: "UniT | 学内限定クリエイティブSNS",
+    template: "%s | UniT",
+  },
   description:
-    "学生同士がゲーム制作の仲間を探し、チームを形成できるWebサービス。",
+    "学生の「つくりたい」をつなぐ、学内限定のクリエイティブSNS。企画の投稿、作品の共有、制作メンバーの募集ができます。",
 };
 
 export default function RootLayout({
@@ -29,8 +33,11 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="ja">
-      <body>
+      <body
+        className={`${geistSans.variable} ${geistMono.variable} antialiased`}
+      >
         <Header />
+
         {children}
 
         <Suspense fallback={null}>

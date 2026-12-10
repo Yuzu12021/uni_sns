@@ -7,7 +7,6 @@ import { Post } from "../types/post";
 import { getPosts } from "../services/postService";
 import { isPostClosed } from "../utils/postStatus";
 
-// 表示する募集の種類
 type StatusFilter = "all" | "open" | "closed";
 
 type PostListProps = {
@@ -22,32 +21,54 @@ export default function PostList({
   sortType,
 }: PostListProps) {
   const [posts, setPosts] = useState<Post[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [error, setError] = useState("");
 
-  // 初期表示は「募集中」
   const [statusFilter, setStatusFilter] =
     useState<StatusFilter>("open");
 
   useEffect(() => {
-    const fetchPosts = async () => {
-      const postData = await getPosts();
-      setPosts(postData);
-    };
+    let isActive = true;
+
+    async function fetchPosts() {
+      try {
+        setIsLoading(true);
+        setError("");
+
+        const postData = await getPosts();
+
+        if (isActive) {
+          setPosts(postData);
+        }
+      } catch (error) {
+        console.error("募集の取得に失敗しました:", error);
+
+        if (isActive) {
+          setError("募集一覧を取得できませんでした。");
+        }
+      } finally {
+        if (isActive) {
+          setIsLoading(false);
+        }
+      }
+    }
 
     fetchPosts();
+
+    return () => {
+      isActive = false;
+    };
   }, []);
 
   const filteredPosts = posts
     .filter((post) => {
-      // キーワード検索
       const keywordMatch =
         post.title.includes(keyword) ||
         post.genre.includes(keyword);
 
-      // 募集職種の絞り込み
       const roleMatch =
         !selectedRole || post.roles.includes(selectedRole);
 
-      // 募集状態の絞り込み
       const closed = isPostClosed(post);
 
       const statusMatch =
@@ -62,7 +83,6 @@ export default function PostList({
         return a.deadline.localeCompare(b.deadline);
       }
 
-      // それ以外は取得時の順序を維持
       return 0;
     });
 
@@ -76,20 +96,34 @@ export default function PostList({
   ];
 
   return (
-    <section id="posts" className="py-10">
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-4">
-        <h2 className="text-3xl font-black">募集一覧</h2>
+    <section id="posts">
 
-        <span className="rounded-full bg-slate-100 px-4 py-2 text-sm font-bold text-slate-500">
-          {filteredPosts.length}件の募集があります
-        </span>
+      {/* セクションタイトル */}
+      <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+
+        <div>
+          <p className="mb-1 text-[10px] font-bold tracking-widest text-[#B94B00]">
+            FIND YOUR TEAM
+          </p>
+
+          <h2 className="text-xl font-black">
+            メンバー募集
+          </h2>
+        </div>
+
+        {!isLoading && !error && (
+          <span className="text-xs font-bold text-unit-muted">
+            {filteredPosts.length}件の募集
+          </span>
+        )}
+
       </div>
 
-      {/* 募集状態の切り替え */}
+      {/* 募集状態 */}
       <div
         role="group"
         aria-label="募集状態で絞り込む"
-        className="mb-8 flex flex-wrap gap-2"
+        className="mb-5 flex flex-wrap gap-2"
       >
         {tabs.map((tab) => {
           const isActive = statusFilter === tab.value;
@@ -100,10 +134,10 @@ export default function PostList({
               type="button"
               onClick={() => setStatusFilter(tab.value)}
               aria-pressed={isActive}
-              className={`rounded-full px-5 py-3 text-sm font-bold transition ${
+              className={`rounded-full border px-4 py-2 text-xs font-bold transition ${
                 isActive
-                  ? "bg-indigo-600 text-white shadow-md"
-                  : "border border-slate-200 bg-white text-slate-600 hover:bg-slate-100"
+                  ? "border-unit-orange bg-unit-orange text-foreground"
+                  : "border-unit-border bg-white text-unit-muted hover:bg-primary-light"
               }`}
             >
               {tab.label}
@@ -112,9 +146,30 @@ export default function PostList({
         })}
       </div>
 
-      {/* 募集カード一覧 */}
-      {filteredPosts.length > 0 ? (
-        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+      {/* 読み込み・募集一覧 */}
+      {isLoading ? (
+        <div className="grid gap-4 sm:grid-cols-2">
+          {[0, 1, 2, 3].map((item) => (
+            <div
+              key={item}
+              className="animate-pulse rounded-2xl border border-unit-border bg-white p-5"
+            >
+              <div className="mb-4 h-24 rounded-xl bg-background" />
+              <div className="mb-3 h-3 w-2/3 rounded bg-background" />
+              <div className="mb-3 h-4 w-full rounded bg-background" />
+              <div className="h-3 w-1/2 rounded bg-background" />
+            </div>
+          ))}
+        </div>
+      ) : error ? (
+        <div
+          role="alert"
+          className="rounded-2xl border border-red-200 bg-red-50 p-6 text-sm text-red-700"
+        >
+          {error}
+        </div>
+      ) : filteredPosts.length > 0 ? (
+        <div className="grid gap-4 sm:grid-cols-2">
           {filteredPosts.map((post) => (
             <PostCard
               key={post.id}
@@ -131,15 +186,25 @@ export default function PostList({
           ))}
         </div>
       ) : (
-        <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-6 py-16 text-center">
-          <p className="text-lg font-bold text-slate-700">
+        <div className="rounded-2xl border border-dashed border-unit-border bg-white px-6 py-14 text-center">
+
+          <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-primary-light text-2xl text-[#B94B00]">
+            ✦
+          </div>
+
+          <p className="font-bold">
             条件に合う募集はありません
           </p>
-          <p className="mt-2 text-sm text-slate-500">
-            検索条件や表示する募集の種類を変更してみてください。
+
+          <p className="mt-2 text-xs leading-relaxed text-unit-muted">
+            検索条件や表示する募集の種類を
+            <br />
+            変更してみてください。
           </p>
+
         </div>
       )}
+
     </section>
   );
 }

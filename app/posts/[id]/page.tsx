@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import AuthGuard from "../../../components/AuthGuard";
 import RoleBadge from "../../../components/RoleBadge";
 import { useAuthUser } from "../../../hooks/useAuthUser";
+import { completeMission } from "../../../services/onboardingService";
 import {
   createApplication,
   getApplicationsByPostId,
@@ -29,7 +30,7 @@ export default function PostDetailPage() {
   const params = useParams();
   const postId = params.id as string;
 
-  const { uid, email } = useAuthUser();
+  const { uid, email, isAllowedUser } = useAuthUser();
 
   const [post, setPost] = useState<Post | null>(null);
   const [loading, setLoading] = useState(true);
@@ -43,14 +44,30 @@ export default function PostDetailPage() {
   const [applications, setApplications] = useState<Application[]>([]);
 
   useEffect(() => {
+    let isActive = true;
     const fetchPost = async () => {
-      const postData = await getPostById(postId);
-      setPost(postData);
-      setLoading(false);
+      setLoading(true);
+      setPost(null);
+      try {
+        const postData = await getPostById(postId);
+        if (isActive) setPost(postData);
+      } catch (error) {
+        console.error("募集の取得に失敗しました:", error);
+      } finally {
+        if (isActive) setLoading(false);
+      }
     };
-
-    fetchPost();
+    void fetchPost();
+    return () => { isActive = false; };
   }, [postId]);
+
+  // MISSION 03
+  useEffect(() => {
+    if (!uid || !isAllowedUser || loading || !post) return;
+    void completeMission(uid, "projectViewed").catch((error) => {
+      console.error("募集閲覧ミッションの保存に失敗しました:", error);
+    });
+  }, [uid, isAllowedUser, loading, post]);
 
   useEffect(() => {
     const checkApplied = async () => {
@@ -106,6 +123,7 @@ export default function PostDetailPage() {
 
     setIsApplied(true);
     setApplyMessage("応募しました！");
+
   };
 
   const handleClosePost = async () => {

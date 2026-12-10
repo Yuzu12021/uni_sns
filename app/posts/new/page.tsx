@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import AuthGuard from "../../../components/AuthGuard";
 import { useAuthUser } from "../../../hooks/useAuthUser";
+import { completeMission } from "../../../services/onboardingService";
 import { createPost } from "../../../services/postService";
 import RichTextEditor from "../../../components/RichTextEditor";
 import {parseTags} from "../../../utils/tagUtils";
@@ -21,7 +22,7 @@ const roleOptions = [
 const countOptions = ["1人", "2人", "3人", "4人", "5人以上"];
 
 export default function NewPostPage() {
-  const { uid, email } = useAuthUser();
+  const { uid, email, isAllowedUser } = useAuthUser();
   const router = useRouter();
 
   const [title, setTitle] = useState("");
@@ -33,6 +34,7 @@ export default function NewPostPage() {
   const [roles, setRoles] = useState<string[]>([]);
 
   const [message, setMessage] = useState("");
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   const toggleRole = (role: string) => {
     setRoles((current) =>
@@ -43,6 +45,7 @@ export default function NewPostPage() {
   };
 
   const handleCreatePost = async () => {
+    if (isSubmitting) return;
     if (!uid) {
       setMessage("ログインしてください。");
       return;
@@ -59,43 +62,57 @@ export default function NewPostPage() {
       return;
     }
 
-    await createPost({
-      title,
-      description,
-      genre,
-      roles,
-      tools,
-      neededCount,
-      deadline,
-      ownerId: uid,
-      ownerEmail: email,
-    });
+    try {
+      setIsSubmitting(true);
+      setMessage("");
+      await createPost({
+        title,
+        description,
+        genre,
+        roles,
+        tools,
+        neededCount,
+        deadline,
+        ownerId: uid,
+        ownerEmail: email,
+      });
 
-    router.push("/");
+      // MISSION 05
+      if (isAllowedUser) {
+        await completeMission(uid, "firstPost").catch((error) => {
+          console.error("ミッションの保存に失敗しました:", error);
+        });
+      }
+      router.push("/");
+    } catch (error) {
+      console.error("募集投稿エラー:", error);
+      setMessage("募集の投稿に失敗しました。もう一度お試しください。");
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
     <AuthGuard>
-      <main className="mx-auto max-w-3xl px-6 py-10 text-slate-950">
-        <div className="mb-8">
-          <p className="mb-2 text-sm font-bold text-slate-700">
-            New Post
-          </p>
-          <h1 className="text-3xl font-bold text-slate-950">
-            募集を投稿する
-          </h1>
-          <p className="mt-2 text-sm text-slate-700">
-            一緒に制作するメンバーを募集しましょう。
-          </p>
+      <main className="mx-auto max-w-3xl px-3 pb-8 pt-3 text-foreground sm:px-6 sm:pt-5">
+        <div className="mb-3 flex items-center gap-3">
+          <button type="button" aria-label="一覧に戻る" onClick={() => router.push("/")} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-unit-border bg-white text-unit-muted">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
+          </button>
+          <div>
+            <h1 className="text-xl font-black sm:text-2xl">メンバーを募集する</h1>
+            <p className="mt-0.5 text-xs text-unit-muted">「つくりたい」を仲間につなげよう。</p>
+          </div>
         </div>
 
-        <section className="space-y-5 rounded-3xl border bg-white p-6 text-slate-950 shadow-sm">
+        <section className="space-y-4 rounded-2xl border border-unit-border bg-white p-3 sm:p-5">
+          <h2 className="text-sm font-black">企画について</h2>
           <div>
-            <label className="mb-1 block text-sm font-bold text-slate-800">
-              タイトル
+            <label className="mb-1 block text-sm font-bold text-foreground">
+              タイトル <span className="ml-1 text-[10px] text-[#B94B00]">必須</span>
             </label>
             <input
-              className="w-full rounded-2xl border px-4 py-3 text-slate-950 outline-none focus:border-slate-400"
+              className="w-full min-w-0 rounded-lg border border-unit-border bg-background px-3 py-2.5 text-base text-foreground outline-none focus:border-unit-orange focus:ring-1 focus:ring-unit-orange"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="例：短編ホラーゲームを一緒に作りたい！"
@@ -103,8 +120,8 @@ export default function NewPostPage() {
           </div>
 
           <div>
-            <label className="mb-1 block text-sm font-bold text-slate-800">
-              制作内容
+            <label className="mb-1 block text-sm font-bold text-foreground">
+              制作内容 <span className="ml-1 text-[10px] text-[#B94B00]">必須</span>
             </label>
             <RichTextEditor
             value={description}
@@ -112,34 +129,37 @@ export default function NewPostPage() {
           </div>
 
           <div>
-            <label className="mb-1 block text-sm font-bold text-slate-800">
-              プロジェクトタグ
+            <label className="mb-1 block text-sm font-bold text-foreground">
+              プロジェクトタグ <span className="ml-1 text-[10px] text-[#B94B00]">必須</span>
             </label>
             <input
-              className="w-full rounded-2xl border px-4 py-3 text-slate-950 outline-none focus:border-slate-400"
+              className="w-full min-w-0 rounded-lg border border-unit-border bg-background px-3 py-2.5 text-base text-foreground outline-none focus:border-unit-orange focus:ring-1 focus:ring-unit-orange"
               value={genre}
               onChange={(e) => setGenre(e.target.value)}
               placeholder="例：ファンタジー, 癒し系, アクション"
             />
             {parseTags(genre).length > 0 && (
-              <div className="mt-3 flex flex-wrap gap-2">
+              <div className="mt-2 flex flex-wrap gap-1.5">
                 {parseTags(genre).map((tag) => (
                   <span
                   key={tag}
-                  className="rounded-full bg-slate-100 px-3 py-1 text-sm font-bold text-slate-700">
+                  className="rounded-md bg-primary-light px-2 py-1 text-xs font-bold text-[#B94B00]">
                     #{tag}
                     </span>
                 ))}
               </div>
             )}
-            <p className="mt-2 text-xs text-slate-500">
+            <p className="mt-1.5 text-xs text-unit-muted">
               「,」または「、」で区切って複数のタグを入力できます。
             </p>
           </div>
 
+        </section>
+        <section className="mt-3 space-y-4 rounded-2xl border border-unit-border bg-white p-3 sm:p-5">
+          <h2 className="text-sm font-black">募集条件</h2>
           <div>
-            <label className="mb-2 block text-sm font-bold text-slate-800">
-              募集職種
+            <label className="mb-2 block text-sm font-bold text-foreground">
+              募集職種 <span className="ml-1 text-[10px] text-[#B94B00]">必須</span>
             </label>
             <div className="flex flex-wrap gap-2">
               {roleOptions.map((role) => (
@@ -147,10 +167,11 @@ export default function NewPostPage() {
                   key={role}
                   type="button"
                   onClick={() => toggleRole(role)}
-                  className={`rounded-full px-4 py-2 text-sm font-bold ${
+                  aria-pressed={roles.includes(role)}
+                  className={`min-h-11 rounded-lg border px-3 py-2 text-xs font-bold transition ${
                     roles.includes(role)
-                      ? "bg-slate-950 text-white"
-                      : "border bg-white text-slate-700"
+                      ? "border-unit-orange bg-primary-light text-[#B94B00]"
+                      : "border-unit-border bg-background text-unit-muted"
                   }`}
                 >
                   {role}
@@ -160,24 +181,24 @@ export default function NewPostPage() {
           </div>
 
           <div>
-            <label className="mb-1 block text-sm font-bold text-slate-800">
-              使用ツール
+            <label className="mb-1 block text-sm font-bold text-foreground">
+              使用ツール <span className="ml-1 text-[10px] text-unit-muted">任意</span>
             </label>
             <input
-              className="w-full rounded-2xl border px-4 py-3 text-slate-950 outline-none focus:border-slate-400"
+              className="w-full min-w-0 rounded-lg border border-unit-border bg-background px-3 py-2.5 text-base text-foreground outline-none focus:border-unit-orange focus:ring-1 focus:ring-unit-orange"
               value={tools}
               onChange={(e) => setTools(e.target.value)}
               placeholder="例：Unity, Blender, Aseprite"
             />
-            <p className="mt-2 text-xs text-slate-500">
+            <p className="mt-1.5 text-xs text-unit-muted">
               「,」または「、」で区切って複数のツールを入力できます。
             </p>
               {parseTags(tools).length > 0 && (
-                <div className="mt-3 flex flex-wrap gap-2">
+                <div className="mt-2 flex flex-wrap gap-1.5">
                   {parseTags(tools).map((tag) => (
                     <span
                     key={tag}
-                    className="rounded-full bg-blue-50 px-3 py-1 text-sm font-bold text-blue-700">
+                    className="rounded-md bg-secondary-light px-2 py-1 text-xs font-bold text-[#356B6E]">
                       #{tag}
                       </span>
                     ))}
@@ -186,11 +207,11 @@ export default function NewPostPage() {
           </div>
 
           <div>
-            <label className="mb-1 block text-sm font-bold text-slate-800">
-              募集人数
+            <label className="mb-1 block text-sm font-bold text-foreground">
+              募集人数 <span className="ml-1 text-[10px] text-[#B94B00]">必須</span>
             </label>
             <select
-              className="w-full rounded-2xl border px-4 py-3 text-slate-950 outline-none focus:border-slate-400"
+              className="w-full min-w-0 rounded-lg border border-unit-border bg-background px-3 py-2.5 text-base text-foreground outline-none focus:border-unit-orange focus:ring-1 focus:ring-unit-orange"
               value={neededCount}
               onChange={(e) => setNeededCount(e.target.value)}
             >
@@ -204,30 +225,34 @@ export default function NewPostPage() {
           </div>
 
           <div>
-            <label className="mb-1 block text-sm font-bold text-slate-800">
-              締切
+            <label className="mb-1 block text-sm font-bold text-foreground">
+              締切 <span className="ml-1 text-[10px] text-unit-muted">任意</span>
             </label>
             <input
               type="date"
-              className="w-full rounded-2xl border px-4 py-3 text-slate-950 outline-none focus:border-slate-400"
+              className="w-full min-w-0 rounded-lg border border-unit-border bg-background px-3 py-2.5 text-base text-foreground outline-none focus:border-unit-orange focus:ring-1 focus:ring-unit-orange"
               value={deadline}
               onChange={(e) => setDeadline(e.target.value)}
             />
           </div>
 
+        </section>
+        <div className="mt-3 space-y-2">
           <button
+            type="button"
             onClick={handleCreatePost}
-            className="w-full rounded-2xl bg-slate-950 px-6 py-4 font-bold text-white hover:bg-slate-800"
+            disabled={isSubmitting}
+            className="w-full min-h-12 rounded-xl bg-unit-orange px-4 py-3 text-sm font-bold text-foreground transition hover:brightness-95 disabled:opacity-50"
           >
-            投稿する
+            {isSubmitting ? "投稿中..." : "募集を投稿する"}
           </button>
 
           {message && (
-            <p className="text-sm font-bold text-red-600">
+            <p role="alert" className="text-sm font-bold text-red-600">
               {message}
             </p>
           )}
-        </section>
+        </div>
       </main>
     </AuthGuard>
   );

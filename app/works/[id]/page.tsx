@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useState } from "react";
@@ -7,6 +6,8 @@ import Link from "next/link";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 
+import { completeMission } from "../../../services/onboardingService";
+import { useAuthUser } from "../../../hooks/useAuthUser";
 import AuthGuard from "../../../components/AuthGuard";
 import { getWorkById } from "../../../services/workService";
 import type { Work } from "../../../types/work";
@@ -14,6 +15,7 @@ import type { Work } from "../../../types/work";
 export default function WorkDetailPage() {
   const params = useParams<{ id: string }>();
   const workId = params.id;
+  const { uid, isAllowedUser } = useAuthUser();
 
   const [work, setWork] = useState<Work | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -52,12 +54,20 @@ export default function WorkDetailPage() {
     };
   }, [workId]);
 
+  // MISSION 04
+  useEffect(() => {
+    if (!uid || !isAllowedUser || isLoading || error || !work) return;
+    void completeMission(uid, "workViewed").catch((err) => {
+      console.error("作品閲覧ミッションの保存に失敗しました:", err);
+    });
+  }, [uid, isAllowedUser, isLoading, error, work]);
+
   return (
     <AuthGuard>
       <main className="min-h-screen bg-white px-6 pb-28 pt-10 text-slate-950">
         <div className="mx-auto max-w-3xl">
           <Link
-            href="/works"
+            href="/?tab=works"
             className="mb-8 inline-block text-sm font-bold text-indigo-600 hover:underline"
           >
             ← 作品一覧に戻る
@@ -84,6 +94,17 @@ export default function WorkDetailPage() {
               <h1 className="mb-6 text-3xl font-black">
                 {work.title}
               </h1>
+
+                <div className="mb-8 rounded-2xl border border-indigo-100 bg-indigo-50 p-5">
+                    <p className="mb-2 text-sm font-bold text-slate-600">
+                        この作品の制作者
+                    </p>
+                    <Link
+                    href={`/users/${work.ownerId}`}
+                    className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 text-sm font-bold text-white transition hover:bg-indigo-700"
+                    >制作者のプロフィールを見る<span aria-hidden="true">→</span>
+                    </Link>
+                </div>
 
               <div className="mb-8 space-y-5 rounded-2xl border border-slate-200 bg-slate-50 p-5">
                 <div>

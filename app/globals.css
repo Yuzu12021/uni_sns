@@ -1,26 +1,88 @@
+
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  /* UniT カラーパレット */
+  --unit-cream: #FFDA8A;
+  --unit-teal: #79B4B7;
+  --unit-orange: #FF8600;
+  --unit-deep-orange: #FF6700;
+  --unit-yellow: #FFB900;
+
+  /* 基本カラー */
+  --background: #FAF7F2;
+  --foreground: #382E27;
+  --surface: #FFFFFF;
+  --border: #E8E1D8;
+  --muted: #8A8077;
+
+  /* UIカラー */
+  --primary: var(--unit-deep-orange);
+  --secondary: var(--unit-teal);
+  --accent: var(--unit-yellow);
+
+  --primary-light: #FFF0E2;
+  --secondary-light: #E5F1F1;
+
+  /* 角丸・影 */
+  --radius-card: 16px;
+  --radius-button: 10px;
+  --shadow-card: 0 2px 8px rgba(56, 46, 39, 0.05);
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-surface: var(--surface);
+  --color-primary: var(--primary);
+  --color-secondary: var(--secondary);
+  --color-accent: var(--accent);
+
+  --color-unit-cream: var(--unit-cream);
+  --color-unit-teal: var(--unit-teal);
+  --color-unit-orange: var(--unit-orange);
+  --color-unit-deep-orange: var(--unit-deep-orange);
+  --color-unit-yellow: var(--unit-yellow);
+
+  --color-primary-light: var(--primary-light);
+  --color-secondary-light: var(--secondary-light);
+  --color-unit-border: var(--border);
+  --color-unit-muted: var(--muted);
+
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #ffffff;
-    --foreground: #ededed;
-  }
+html {
+  min-height: 100%;
+  color-scheme: light;
 }
 
 body {
+  min-height: 100vh;
+  margin: 0;
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: Arial, "Noto Sans JP", "Hiragino Kaku Gothic ProN",
+    "Yu Gothic", Meiryo, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+button {
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+}
+
+::selection {
+  background: var(--unit-cream);
+  color: var(--foreground);
+}
+/* スマホ用固定ナビゲーションの余白 */
+@media (max-width: 767px) {
+  body {
+    padding-bottom: calc(72px + env(safe-area-inset-bottom));
+  }
 }

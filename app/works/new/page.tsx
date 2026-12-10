@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState } from "react";
@@ -7,6 +6,7 @@ import { useRouter } from "next/navigation";
 import AuthGuard from "../../../components/AuthGuard";
 import RichTextEditor from "../../../components/RichTextEditor";
 import { useAuthUser } from "../../../hooks/useAuthUser";
+import { completeMission } from "../../../services/onboardingService";
 import { createWork } from "../../../services/workService";
 import { parseTags } from "../../../utils/tagUtils";
 
@@ -21,7 +21,7 @@ const roleOptions = [
 
 export default function NewWorkPage() {
   const router = useRouter();
-  const { uid, email } = useAuthUser();
+  const { uid, email, isAllowedUser } = useAuthUser();
 
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -90,8 +90,13 @@ export default function NewWorkPage() {
         ownerEmail: email ?? "",
       });
 
-      // 詳細画面はまだないので、いったん作品投稿画面から移動する
-      router.push("/");
+      // MISSION 05
+      if (isAllowedUser) {
+        await completeMission(uid, "firstPost").catch((error) => {
+          console.error("ミッションの保存に失敗しました:", error);
+        });
+      }
+      router.push("/?tab=works");
       console.log("作成した作品ID:", workId);
     } catch (error) {
       console.error("作品投稿エラー:", error);
@@ -103,29 +108,26 @@ export default function NewWorkPage() {
 
   return (
     <AuthGuard>
-      <main className="mx-auto max-w-3xl px-6 py-10 text-slate-950">
-        <div className="mb-8">
-          <p className="mb-2 text-sm font-bold text-slate-700">
-            New Work
-          </p>
-
-          <h1 className="text-3xl font-bold">
-            作品を投稿する
-          </h1>
-
-          <p className="mt-2 text-sm text-slate-600">
-            自分の作品や制作スキルを紹介しましょう。
-          </p>
+      <main className="mx-auto max-w-3xl px-3 pb-8 pt-3 text-foreground sm:px-6 sm:pt-5">
+        <div className="mb-3 flex items-center gap-3">
+          <button type="button" aria-label="一覧に戻る" onClick={() => router.push("/?tab=works")} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-unit-border bg-white text-unit-muted">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5" aria-hidden="true"><path d="m15 18-6-6 6-6" /></svg>
+          </button>
+          <div>
+            <h1 className="text-xl font-black sm:text-2xl">作品を投稿する</h1>
+            <p className="mt-0.5 text-xs text-unit-muted">君の「つくった」をみんなに届けよう。</p>
+          </div>
         </div>
 
-        <section className="space-y-6 rounded-3xl border bg-white p-6 shadow-sm">
+        <section className="space-y-4 rounded-2xl border border-unit-border bg-white p-3 sm:p-5">
+          <h2 className="text-sm font-black">作品について</h2>
           {/* 作品タイトル */}
           <div>
             <label
               htmlFor="work-title"
               className="mb-1 block text-sm font-bold"
             >
-              作品タイトル（必須）
+              作品タイトル <span className="ml-1 text-[10px] text-[#356B6E]">必須</span>
             </label>
 
             <input
@@ -133,14 +135,14 @@ export default function NewWorkPage() {
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="例：Unityで制作した2Dアクションゲーム"
-              className="w-full rounded-2xl border px-4 py-3 outline-none focus:border-slate-400"
+              className="w-full min-w-0 rounded-lg border border-unit-border bg-background px-3 py-2.5 text-base text-foreground outline-none focus:border-unit-teal focus:ring-1 focus:ring-unit-teal"
             />
           </div>
 
           {/* 作品説明 */}
           <div>
             <p className="mb-1 text-sm font-bold">
-              作品説明（必須）
+              作品説明 <span className="ml-1 text-[10px] text-[#356B6E]">必須</span>
             </p>
 
             <RichTextEditor
@@ -150,10 +152,13 @@ export default function NewWorkPage() {
             />
           </div>
 
+        </section>
+        <section className="mt-3 space-y-4 rounded-2xl border border-unit-border bg-white p-3 sm:p-5">
+          <h2 className="text-sm font-black">制作情報</h2>
           {/* 担当役割 */}
           <div>
             <p className="mb-2 text-sm font-bold">
-              担当した役割（必須）
+              担当した役割 <span className="ml-1 text-[10px] text-[#356B6E]">必須</span>
             </p>
 
             <div className="flex flex-wrap gap-2">
@@ -163,10 +168,10 @@ export default function NewWorkPage() {
                   type="button"
                   onClick={() => toggleRole(role)}
                   aria-pressed={roles.includes(role)}
-                  className={`rounded-full px-4 py-2 text-sm font-bold ${
+                  className={`min-h-11 rounded-lg border px-3 py-2 text-xs font-bold transition ${
                     roles.includes(role)
-                      ? "bg-indigo-600 text-white"
-                      : "border bg-white text-slate-700"
+                      ? "border-unit-teal bg-secondary-light text-[#356B6E]"
+                      : "border-unit-border bg-background text-unit-muted"
                   }`}
                 >
                   {role}
@@ -181,7 +186,7 @@ export default function NewWorkPage() {
               htmlFor="work-tools"
               className="mb-1 block text-sm font-bold"
             >
-              使用ツール
+              使用ツール <span className="ml-1 text-[10px] text-unit-muted">任意</span>
             </label>
 
             <input
@@ -189,19 +194,19 @@ export default function NewWorkPage() {
               value={tools}
               onChange={(e) => setTools(e.target.value)}
               placeholder="例：Unity, C#, Aseprite"
-              className="w-full rounded-2xl border px-4 py-3 outline-none focus:border-slate-400"
+              className="w-full min-w-0 rounded-lg border border-unit-border bg-background px-3 py-2.5 text-base text-foreground outline-none focus:border-unit-teal focus:ring-1 focus:ring-unit-teal"
             />
 
-            <p className="mt-2 text-xs text-slate-500">
+            <p className="mt-1.5 text-xs text-unit-muted">
               「,」または「、」で区切って入力できます。
             </p>
 
             {parseTags(tools).length > 0 && (
-              <div className="mt-3 flex flex-wrap gap-2">
+              <div className="mt-2 flex flex-wrap gap-1.5">
                 {parseTags(tools).map((tag) => (
                   <span
                     key={tag}
-                    className="rounded-full bg-blue-50 px-3 py-1 text-sm font-bold text-blue-700"
+                    className="rounded-md bg-secondary-light px-2 py-1 text-xs font-bold text-[#356B6E]"
                   >
                     #{tag}
                   </span>
@@ -216,7 +221,7 @@ export default function NewWorkPage() {
               htmlFor="work-url"
               className="mb-1 block text-sm font-bold"
             >
-              作品URL（任意）
+              作品URL <span className="ml-1 text-[10px] text-unit-muted">任意</span>
             </label>
 
             <input
@@ -225,20 +230,22 @@ export default function NewWorkPage() {
               value={workUrl}
               onChange={(e) => setWorkUrl(e.target.value)}
               placeholder="https://example.com"
-              className="w-full rounded-2xl border px-4 py-3 outline-none focus:border-slate-400"
+              className="w-full min-w-0 rounded-lg border border-unit-border bg-background px-3 py-2.5 text-base text-foreground outline-none focus:border-unit-teal focus:ring-1 focus:ring-unit-teal"
             />
 
-            <p className="mt-2 text-xs text-slate-500">
+            <p className="mt-1.5 text-xs text-unit-muted">
               GitHub、作品公開ページ、紹介動画などのURLを入力できます。
             </p>
           </div>
 
+        </section>
+        <div className="mt-3 space-y-2">
           {/* 投稿ボタン */}
           <button
             type="button"
             onClick={handleCreateWork}
             disabled={isSubmitting}
-            className="w-full rounded-2xl bg-indigo-600 px-6 py-4 font-bold text-white hover:bg-indigo-700 disabled:opacity-50"
+            className="w-full min-h-12 rounded-xl bg-unit-teal px-4 py-3 text-sm font-bold text-foreground transition hover:brightness-95 disabled:opacity-50"
           >
             {isSubmitting ? "投稿中..." : "作品を投稿する"}
           </button>
@@ -248,7 +255,7 @@ export default function NewWorkPage() {
               {message}
             </p>
           )}
-        </section>
+        </div>
       </main>
     </AuthGuard>
   );

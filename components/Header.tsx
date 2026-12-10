@@ -1,62 +1,65 @@
 
-"use client";
-
 import Link from "next/link";
-import { useState } from "react";
 import UserMenu from "./UserMenu";
 
 export default function Header() {
-  const [isOpen, setIsOpen] = useState(false);
-
   return (
-    <header className="sticky top-0 z-50 border-b bg-white text-slate-950">
-      <div className="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 md:px-6">
-        {/* ロゴ：クリックするとホームに戻る */}
-        <Link href="/" className="text-xl font-bold text-slate-950">
-          uni_sns
+    <header className="sticky top-0 z-50 border-b border-unit-border bg-white/95 text-foreground backdrop-blur-md">
+
+      <div className="mx-auto flex h-16 max-w-[1600px] items-center justify-between gap-4 px-4 md:h-20 md:px-8">
+
+        {/* ロゴ */}
+        <Link
+          href="/"
+          className="flex shrink-0 items-center gap-4"
+        >
+          <span className="text-4xl font-black tracking-tighter text-unit-deep-orange">
+            UniT
+          </span>
+
+          <div className="hidden border-l border-unit-border pl-4 lg:block">
+            <p className="text-[10px] font-bold tracking-widest text-unit-muted">
+              UNIVERSITY CREATIVE NETWORK
+            </p>
+
+            <p className="mt-1 text-xs font-medium">
+              学内限定クリエイティブSNS
+            </p>
+          </div>
         </Link>
 
-        {/* PC用ナビゲーション */}
-        <nav className="hidden items-center gap-6 md:flex">
+        {/* ヘッダー右側 */}
+        <nav className="flex items-center gap-3 md:gap-5">
+
+          {/* PC版のみマイページを表示 */}
           <Link
             href="/mypage"
-            className="text-sm font-bold text-slate-950 hover:underline"
+            className="hidden items-center gap-2 rounded-xl px-4 py-2 text-sm font-bold transition hover:bg-primary-light md:flex"
           >
+            <svg
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.7"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              className="h-5 w-5"
+              aria-hidden="true"
+            >
+              <circle cx="12" cy="8" r="4" />
+              <path d="M4 21v-2a8 8 0 0 1 16 0v2" />
+            </svg>
+
             マイページ
           </Link>
-          <UserMenu />
+
+          {/* アカウント・ログアウト */}
+          <div className="md:border-l md:border-unit-border md:pl-5">
+            <UserMenu />
+          </div>
+
         </nav>
-
-        {/* スマホ用メニューボタン */}
-        <button
-          type="button"
-          aria-label="メニューを開く"
-          aria-expanded={isOpen}
-          onClick={() => setIsOpen((prev) => !prev)}
-          className="rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm font-bold text-slate-950 md:hidden"
-        >
-          ☰
-        </button>
       </div>
-
-      {/* スマホ用メニュー */}
-      {isOpen && (
-        <div className="border-t bg-white px-4 py-4 text-slate-950 md:hidden">
-          <nav className="flex flex-col gap-3">
-            <Link
-              href="/mypage"
-              className="rounded-xl bg-slate-100 px-4 py-3 font-bold text-slate-950"
-              onClick={() => setIsOpen(false)}
-            >
-              マイページ
-            </Link>
-
-            <div className="rounded-xl bg-slate-50 p-3 text-slate-950">
-              <UserMenu />
-            </div>
-          </nav>
-        </div>
-      )}
     </header>
   );
 }
