@@ -8,7 +8,7 @@ import PostOwnerMenu from "./PostOwnerMenu";
 import Link from "next/link";
 import RoleBadge from "./RoleBadge";
 import PostAuthor from "./PostAuthor";
-import { postOverview, validThumbnail } from "../utils/postPreview";
+import { postOverview, recruitmentImages } from "../utils/postPreview";
 import { parseTags } from "../utils/tagUtils";
 import { isPostClosed } from "../utils/postStatus";
 
@@ -16,6 +16,8 @@ type PostCardProps = {
   id: string;
   title: string;
   description?: string;
+  summary?: string;
+  imageUrls?: string[];
   thumbnailUrl?: string;
   genre: string;
   tools?: string;
@@ -32,6 +34,8 @@ export default function PostCard({
   id,
   title,
   description = "",
+  summary,
+  imageUrls,
   thumbnailUrl = "",
   genre,
   tools = "",
@@ -62,8 +66,8 @@ export default function PostCard({
     catch(e){console.error(e);setError("投稿の更新に失敗しました。再度お試しください。");}finally{setBusy(false);}
   }
   if(deleted)return null;
-  const overview = postOverview(description);
-  const thumbnail = validThumbnail(description, thumbnailUrl);
+  const overview = summary?.trim() || postOverview(description);
+  const thumbnail = recruitmentImages(description, imageUrls).includes(thumbnailUrl) ? thumbnailUrl : "";
   const tags = parseTags([genre, tools]);
 
   // 募集職種に応じたアクセントカラー

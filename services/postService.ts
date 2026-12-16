@@ -1,4 +1,4 @@
-import { validThumbnail } from "../utils/postPreview";
+import { recruitmentImages } from "../utils/postPreview";
 import { parseTags } from "../utils/tagUtils";
 import {
   addDoc,
@@ -90,6 +90,8 @@ type CreatePostInput = {
   neededCount: string;
   deadline: string;
   thumbnailUrl?: string;
+  summary?: string;
+  imageUrls?: string[];
   ownerId: string;
   ownerEmail: string;
 };
@@ -102,7 +104,7 @@ export async function createPost(data: CreatePostInput) {
 
     status: "募集中",
 
-    thumbnailUrl: validThumbnail(data.description, data.thumbnailUrl),
+    thumbnailUrl: recruitmentImages(data.description, data.imageUrls).includes(data.thumbnailUrl ?? "") ? data.thumbnailUrl! : "",
 
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
@@ -118,6 +120,8 @@ type UpdatePostInput = {
   neededCount: string;
   deadline: string;
   thumbnailUrl?: string;
+  summary?: string;
+  imageUrls?: string[];
 };
 
 export async function updatePost(id: string, data: UpdatePostInput) {
@@ -127,7 +131,7 @@ export async function updatePost(id: string, data: UpdatePostInput) {
     ...data,
     genre: parseTags(data.genre).join(", "),
     tools: parseTags(data.tools).join(", "),
-    thumbnailUrl: validThumbnail(data.description, data.thumbnailUrl),
+    thumbnailUrl: recruitmentImages(data.description, data.imageUrls).includes(data.thumbnailUrl ?? "") ? data.thumbnailUrl! : "",
     updatedAt: serverTimestamp(),
   });
 }

@@ -3,6 +3,8 @@ export type Post = {
 
   title: string;
   description: string;
+  summary?: string;
+  imageUrls?: string[];
 
   genre: string;
 

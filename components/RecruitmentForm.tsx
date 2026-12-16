@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
-import RichTextEditor from "./RichTextEditor";
-import { postImages, validThumbnail } from "../utils/postPreview";
+import { uploadImageToCloudinary } from "../services/cloudinaryService";
+import { recruitmentImages, legacyPlainText, postOverview } from "../utils/postPreview";
 import { parseTags } from "../utils/tagUtils";
 import type { Post } from "../types/post";
 
@@ -16,7 +16,7 @@ const roleOptions = [
 
 const countOptions = ["1人", "2人", "3人", "4人", "5人以上"];
 
-export type RecruitmentValues = Pick<Post, "title" | "description" | "genre" | "tools" | "neededCount" | "deadline" | "roles" | "thumbnailUrl">;
+export type RecruitmentValues = Pick<Post, "title" | "description" | "genre" | "tools" | "neededCount" | "deadline" | "roles" | "thumbnailUrl" | "summary" | "imageUrls">;
 
 type Props = { initial?: RecruitmentValues; mode: "new" | "edit"; onSave: (values: RecruitmentValues) => Promise<void>; onCancel: () => void };
 
@@ -24,9 +24,20 @@ export default function RecruitmentForm({ initial, mode, onSave, onCancel }: Pro
   const editing = mode === "edit";
 
   const [title, setTitle] = useState(initial?.title ?? "");
-  const [description, setDescription] = useState(initial?.description ?? "");
+  const [description, setDescription] = useState(initial?.imageUrls === undefined ? legacyPlainText(initial?.description ?? "") : initial.description);
   const [thumbnailUrl, setThumbnailUrl] = useState(initial?.thumbnailUrl ?? "");
-  const images = postImages(description);
+  const [summary, setSummary] = useState(initial?.summary ?? postOverview(initial?.description ?? "").slice(0,120));
+  const [images, setImages] = useState(() => recruitmentImages(initial?.description ?? "", initial?.imageUrls));
+  const [uploading, setUploading] = useState(false);
+  async function addImages(files: FileList | null) {
+    if (!files || uploading || isSubmitting) return;
+    const selected = Array.from(files);
+    if (selected.length + images.length > 4 || selected.some(f => !f.type.startsWith("image/"))) { setMessage("画像は合計4枚まで選択できます。"); return; }
+    setUploading(true); setMessage("");
+    try { for (const file of selected) { const url = await uploadImageToCloudinary(file); setImages(old => [...new Set([...old, url])]); } }
+    catch { setMessage("画像のアップロードに失敗しました。"); }
+    finally { setUploading(false); }
+  }
   const [genre, setGenre] = useState(initial?.genre ?? "");
   const [tools, setTools] = useState(initial?.tools ?? "");
   const [neededCount, setNeededCount] = useState(initial?.neededCount ?? "");
@@ -45,24 +56,15 @@ export default function RecruitmentForm({ initial, mode, onSave, onCancel }: Pro
   };
 
   const handleCreatePost = async () => {
-    if (isSubmitting) return;
-
-    const imageCount =
-    (description.match(/!\[/g) || []).length;
-    
-    if (imageCount > 2) {
-      setMessage("画像は2枚までです。");
-      return;
-    }  
-    if (!title.trim() || !description.trim() || !parseTags(genre).length || roles.length === 0 || !neededCount) {
-      setMessage("タイトル、内容、ジャンル、募集職種、募集人数は必須です。");
-      return;
+    if (isSubmitting || uploading) return;
+    if (!title.trim() || !summary.trim() || summary.length > 120 || !description.trim() || images.length > 4 || !parseTags(genre).length || !roles.length || !neededCount) {
+      setMessage("タイトル、概要（120文字以内）、本文、タグ、職種、人数を確認してください。"); return;
     }
 
     try {
       setIsSubmitting(true);
       setMessage("");
-      await onSave({ title: title.trim(), description, genre: parseTags(genre).join(", "), roles, tools: parseTags(tools).join(", "), neededCount, deadline, thumbnailUrl: validThumbnail(description, thumbnailUrl) });
+      await onSave({ title: title.trim(), description, genre: parseTags(genre).join(", "), roles, tools: parseTags(tools).join(", "), neededCount, deadline, summary: summary.trim(), imageUrls: images, thumbnailUrl: images.includes(thumbnailUrl) ? thumbnailUrl : "" });
     } catch (error) {
       console.error("募集投稿エラー:", error);
       setMessage(error instanceof Error ? error.message : "保存に失敗しました。もう一度お試しください。");
@@ -98,13 +100,24 @@ export default function RecruitmentForm({ initial, mode, onSave, onCancel }: Pro
           </div>
 
           <div>
-            <label className="mb-1 block text-sm font-bold text-foreground">
-              制作内容 <span className="ml-1 text-[10px] text-[#B94B00]">必須</span>
-            </label>
-            <RichTextEditor
-            value={description}
-            onChange={value=>{setDescription(value);setThumbnailUrl(old=>validThumbnail(value,old));}}/>
-            {images.length>0 && <div className="mt-2 space-y-2"><p className="text-xs font-bold">サムネイル（任意・1枚）</p><div className="grid grid-cols-2 gap-2">{images.map(image=><button type="button" key={image.url} aria-pressed={thumbnailUrl===image.url} onClick={()=>setThumbnailUrl(old=>old===image.url?"":image.url)} className={`overflow-hidden rounded-lg border text-xs ${thumbnailUrl===image.url?"border-unit-orange bg-primary-light":"border-unit-border"}`}><img src={image.url} alt={image.alt||"本文画像"} className="aspect-video w-full object-cover"/><span className="block p-2">{thumbnailUrl===image.url?"✓ 設定済み（解除）":"サムネイルに設定"}</span></button>)}</div></div>}
+            <label className="mb-1 block text-sm font-bold" htmlFor="summary">概要 <span className="text-xs text-primary">必須</span></label>
+            <textarea id="summary" rows={3} maxLength={120} value={summary} onChange={e=>setSummary(e.target.value)} placeholder="企画の魅力を簡潔に紹介しよう。" className="w-full rounded-lg border border-unit-border bg-background p-3 text-base" />
+            <div className="flex justify-between text-xs text-unit-muted"><span>タイムラインに表示されます</span><span>{summary.length}/120</span></div>
+          </div>
+          <div>
+            <label htmlFor="description" className="mb-1 block text-sm font-bold">募集本文 <span className="text-xs text-primary">必須</span></label>
+            <textarea id="description" rows={5} value={description} onChange={e=>setDescription(e.target.value)} placeholder="企画の詳細や募集内容を入力してください。" className="w-full rounded-lg border border-unit-border bg-background p-3 text-base" />
+          </div>
+          <div>
+            <div className="mb-2 flex justify-between text-sm font-bold"><span>添付画像（任意）</span><span className="text-xs text-unit-muted">{images.length}/4</span></div>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {images.map(url=><div key={url} className={`overflow-hidden rounded-lg border ${thumbnailUrl===url?"border-unit-orange bg-primary-light":"border-unit-border"}`}>
+                <div className="relative"><img src={url} alt="添付画像" className="aspect-video w-full object-cover"/><button type="button" disabled={uploading||isSubmitting} aria-label="画像を削除" onClick={()=>{setImages(old=>old.filter(i=>i!==url));if(thumbnailUrl===url)setThumbnailUrl("");}} className="absolute right-1 top-1 h-8 w-8 rounded-full bg-white text-lg shadow">×</button></div>
+                <button type="button" disabled={isSubmitting} aria-pressed={thumbnailUrl===url} onClick={()=>setThumbnailUrl(old=>old===url?"":url)} className="w-full p-2 text-xs font-bold">{thumbnailUrl===url?"✓ サムネイル":"サムネイル指定"}</button>
+              </div>)}
+              {images.length<4 && <label className="flex min-h-24 cursor-pointer flex-col items-center justify-center rounded-lg border border-dashed border-unit-border text-xs text-unit-muted"><span className="text-2xl">＋</span>{uploading?"アップロード中…":"画像追加"}<input type="file" multiple accept="image/*" disabled={uploading||isSubmitting} className="sr-only" onChange={e=>{void addImages(e.target.files);e.target.value="";}}/></label>}
+            </div>
+            <p className="mt-1 text-xs text-unit-muted">サムネイルは任意・1枚まで指定できます。</p>
           </div>
 
           <div>
@@ -220,7 +233,7 @@ export default function RecruitmentForm({ initial, mode, onSave, onCancel }: Pro
           <button
             type="button"
             onClick={handleCreatePost}
-            disabled={isSubmitting}
+            disabled={isSubmitting || uploading}
             className="w-full min-h-12 rounded-xl bg-unit-orange px-4 py-3 text-sm font-bold text-foreground transition hover:brightness-95 disabled:opacity-50"
           >
             {isSubmitting ? "保存中..." : editing ? "変更を保存する" : "募集を投稿する"}
