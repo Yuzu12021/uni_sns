@@ -123,7 +123,7 @@ export default function PostList({
       <div
         role="group"
         aria-label="募集状態で絞り込む"
-        className="mb-5 flex flex-wrap gap-2"
+        className="mb-3 flex flex-wrap gap-2"
       >
         {tabs.map((tab) => {
           const isActive = statusFilter === tab.value;
@@ -148,7 +148,7 @@ export default function PostList({
 
       {/* 読み込み・募集一覧 */}
       {isLoading ? (
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-3 sm:grid-cols-2">
           {[0, 1, 2, 3].map((item) => (
             <div
               key={item}
@@ -169,13 +169,14 @@ export default function PostList({
           {error}
         </div>
       ) : filteredPosts.length > 0 ? (
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-3 sm:grid-cols-2">
           {filteredPosts.map((post) => (
             <PostCard
               key={post.id}
               id={post.id}
               title={post.title}
               genre={post.genre}
+              tools={post.tools}
               roles={post.roles}
               neededCount={post.neededCount}
               deadline={post.deadline}

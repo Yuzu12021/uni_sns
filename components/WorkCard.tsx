@@ -1,5 +1,7 @@
 
 import Link from "next/link";
+import PostAuthor from "./PostAuthor";
+import { parseTags } from "../utils/tagUtils";
 import type { Work } from "../types/work";
 
 type WorkCardProps = {
@@ -9,16 +11,18 @@ type WorkCardProps = {
 export default function WorkCard({
   work,
 }: WorkCardProps) {
+  const tags = parseTags(work.tools);
   const isWarmColor =
     work.roles.includes("企画") ||
     work.roles.includes("サウンド");
 
   return (
-    <Link
-      href={`/works/${work.id}`}
+    <article
       className="group flex h-full min-w-0 flex-col overflow-hidden rounded-2xl border border-unit-border bg-white text-foreground shadow-[0_2px_8px_rgba(56,46,39,0.04)] transition hover:-translate-y-0.5 hover:border-unit-teal hover:shadow-md"
     >
 
+      <div className="border-b border-unit-border px-3 py-2"><PostAuthor ownerId={work.ownerId} ownerEmail={work.ownerEmail} /></div>
+      <Link href={`/works/${work.id}`} className="flex flex-1 flex-col">
       {/* サムネイル・プレースホルダー */}
       <div
         className={`relative isolate flex aspect-[16/10] items-center justify-center overflow-hidden ${
@@ -75,14 +79,14 @@ export default function WorkCard({
       </div>
 
       {/* 作品情報 */}
-      <div className="flex flex-1 flex-col p-4 sm:p-5">
+      <div className="flex flex-1 flex-col p-3 sm:p-4">
 
-        <h2 className="mb-5 break-words text-lg font-bold leading-relaxed tracking-tight transition group-hover:text-[#356B6E]">
+        <h2 className="mb-3 break-words text-base font-bold leading-relaxed tracking-tight transition group-hover:text-[#356B6E]">
           {work.title}
         </h2>
 
         {/* 担当した役割 */}
-        <div className="mb-4">
+        <div className="mb-2">
           <p className="mb-2 text-[11px] font-bold text-unit-muted">
             担当した役割
           </p>
@@ -106,15 +110,15 @@ export default function WorkCard({
         </div>
 
         {/* 使用ツール */}
-        {work.tools.length > 0 && (
-          <div className="mb-5">
+        {tags.length > 0 && (
+          <div className="mb-3">
 
             <p className="mb-2 text-[11px] font-bold text-unit-muted">
               使用ツール
             </p>
 
             <div className="flex flex-wrap gap-2">
-              {work.tools.map((tool) => (
+              {tags.map((tool) => (
                 <span
                   key={tool}
                   className="break-all rounded-md bg-background px-2.5 py-1 text-xs font-medium text-unit-muted"
@@ -128,7 +132,7 @@ export default function WorkCard({
         )}
 
         {/* 詳細への導線 */}
-        <div className="mt-auto flex items-center justify-between border-t border-unit-border pt-4">
+        <div className="mt-auto flex items-center justify-between border-t border-unit-border pt-2">
 
           <span className="text-xs font-bold text-[#356B6E]">
             作品を見る
@@ -149,6 +153,7 @@ export default function WorkCard({
 
         </div>
       </div>
-    </Link>
+      </Link>
+    </article>
   );
 }

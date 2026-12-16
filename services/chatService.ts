@@ -135,3 +135,8 @@ export async function upsertProjectChatRoom({
     { merge: true }
   );
 }
+export function subscribeChatRoomsByMemberId(uid: string, callback: (rooms: ChatRoom[]) => void, onError: (error: Error) => void) {
+  return onSnapshot(query(collection(db, "chats"), where("memberIds", "array-contains", uid)), snapshot => {
+    callback(snapshot.docs.map(item => ({ id: item.id, ...item.data() })) as ChatRoom[]);
+  }, onError);
+}

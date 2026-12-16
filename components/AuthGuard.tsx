@@ -1,9 +1,7 @@
 "use client";
 
-import { signOut } from "firebase/auth";
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
-import { auth } from "../lib/firebase";
 import { useAuthUser } from "../hooks/useAuthUser";
 
 export default function AuthGuard({ children }: { children: React.ReactNode }) {
@@ -14,14 +12,13 @@ export default function AuthGuard({ children }: { children: React.ReactNode }) {
     if (loading) return;
 
     if (!user || !isAllowedUser) {
-      signOut(auth);
-      router.push("/login");
+      router.replace("/login");
     }
   }, [loading, user, isAllowedUser, router]);
 
   if (loading) {
     return (
-      <main className="flex min-h-screen items-center justify-center">
+      <main className="flex min-h-dvh items-center justify-center bg-background text-unit-muted text-sm">
         <p>ログイン状態を確認中...</p>
       </main>
     );

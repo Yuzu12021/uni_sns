@@ -2,17 +2,20 @@
 "use client";
 
 import { useState } from "react";
+import { useAuthUser } from "../hooks/useAuthUser";
+import { closePost, deletePost } from "../services/postService";
+import PostOwnerMenu from "./PostOwnerMenu";
 import Link from "next/link";
 import RoleBadge from "./RoleBadge";
 import PostAuthor from "./PostAuthor";
-import ProfilePopover from "./ProfilePopover";
-import { UserProfile } from "../types/user";
+import { parseTags } from "../utils/tagUtils";
 import { isPostClosed } from "../utils/postStatus";
 
 type PostCardProps = {
   id: string;
   title: string;
   genre: string;
+  tools?: string;
   roles: string[];
   neededCount: string;
   deadline: string;
@@ -26,6 +29,7 @@ export default function PostCard({
   id,
   title,
   genre,
+  tools = "",
   roles,
   neededCount,
   deadline,
@@ -34,13 +38,26 @@ export default function PostCard({
   ownerEmail,
   applicationCount = 0,
 }: PostCardProps) {
-  const isClosed = isPostClosed({
+  const {uid,isAllowedUser}=useAuthUser();
+  const isOwner=Boolean(uid && isAllowedUser && uid===ownerId);
+  const [closedLocally,setClosedLocally]=useState(false);
+  const [deleted,setDeleted]=useState(false);
+  const [busy,setBusy]=useState(false);
+  const [error,setError]=useState("");
+  const isClosed = closedLocally || isPostClosed({
     status,
     deadline,
   });
 
-  const [selectedProfile, setSelectedProfile] =
-    useState<UserProfile | null>(null);
+  async function manage(action:"close"|"delete") {
+    if(!isOwner||busy||(action==="close"&&isClosed))return;
+    if(!window.confirm(action==="close"?"募集を終了しますか？":"この投稿を削除しますか？"))return;
+    setBusy(true);setError("");
+    try {if(action==="close"){await closePost(id,"manual");setClosedLocally(true);}else{await deletePost(id);setDeleted(true);}}
+    catch(e){console.error(e);setError("投稿の更新に失敗しました。再度お試しください。");}finally{setBusy(false);}
+  }
+  if(deleted)return null;
+  const tags = parseTags([genre, tools]);
 
   // 募集職種に応じたアクセントカラー
   const accentColor = roles.includes("プログラマ")
@@ -67,10 +84,11 @@ export default function PostCard({
         }`}
       />
 
-      <div className="flex flex-1 flex-col p-4 sm:p-5">
+      <div className="flex flex-1 flex-col p-3 sm:p-4">
 
+        <div className="mb-2 flex items-center justify-between gap-2 border-b border-unit-border pb-2"><div className="min-w-0 flex-1"><PostAuthor ownerId={ownerId} ownerEmail={ownerEmail}/></div>{isOwner&&<PostOwnerMenu id={id} closed={isClosed} busy={busy} onClosePost={()=>void manage("close")} onDeletePost={()=>void manage("delete")}/>}</div>{error&&<p role="alert" className="mb-2 text-xs text-red-700">{error}</p>}
         {/* 募集状態・応募件数 */}
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
 
           <span
             className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-bold ${
@@ -99,24 +117,20 @@ export default function PostCard({
         </div>
 
         {/* ジャンル */}
-        {genre && (
-          <p className="mb-2 break-words text-xs font-medium text-unit-muted">
-            #{genre}
-          </p>
-        )}
+        {tags.length > 0 && <div className="mb-2 flex flex-wrap gap-1.5">{tags.map(tag => <span key={tag} className="break-all text-xs text-[#356B6E]">#{tag}</span>)}</div>}
 
         {/* 募集タイトル */}
         <Link
           href={`/posts/${id}`}
-          className="group mb-5 block"
+          className="group mb-3 block"
         >
-          <h3 className="break-words text-lg font-bold leading-relaxed tracking-tight transition group-hover:text-[#B94B00]">
+          <h3 className="break-words text-base font-bold leading-relaxed tracking-tight transition group-hover:text-[#B94B00]">
             {title}
           </h3>
         </Link>
 
         {/* 募集職種 */}
-        <div className="mb-5">
+        <div className="mb-3">
           <p className="mb-2 text-[11px] font-bold text-unit-muted">
             募集職種
           </p>
@@ -135,7 +149,7 @@ export default function PostCard({
         </div>
 
         {/* 募集情報 */}
-        <div className="mt-auto space-y-3 rounded-xl bg-background p-3">
+        <div className="mt-auto space-y-2 rounded-xl bg-background p-3">
 
           {/* 募集人数 */}
           <div className="flex items-center gap-2">
@@ -195,15 +209,9 @@ export default function PostCard({
         </div>
 
         {/* 投稿者・詳細リンク */}
-        <div className="mt-4 flex items-center justify-between gap-2 border-t border-unit-border pt-4">
+        <div className="mt-2 flex items-center justify-between gap-2 border-t border-unit-border pt-2">
 
-          <div className="min-w-0 flex-1">
-            <PostAuthor
-              ownerId={ownerId}
-              ownerEmail={ownerEmail}
-              onOpenProfile={setSelectedProfile}
-            />
-          </div>
+          <span className="text-xs font-bold text-[#B94B00]">詳細を見る</span>
 
           <Link
             href={`/posts/${id}`}
@@ -227,27 +235,6 @@ export default function PostCard({
 
         </div>
       </div>
-
-      {/* 投稿者プロフィール */}
-      {selectedProfile && (
-        <>
-          <div
-            className="absolute inset-0 z-40 rounded-2xl bg-black/35"
-            onClick={(e) => {
-              e.preventDefault();
-              e.stopPropagation();
-              setSelectedProfile(null);
-            }}
-          />
-
-          <div className="absolute left-1/2 top-1/2 z-50 w-80 max-w-[90%] -translate-x-1/2 -translate-y-1/2">
-            <ProfilePopover
-              profile={selectedProfile}
-              onClose={() => setSelectedProfile(null)}
-            />
-          </div>
-        </>
-      )}
 
     </article>
   );

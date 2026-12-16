@@ -1,8 +1,16 @@
+"use client";
+
 
 import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useAuthUser } from "../hooks/useAuthUser";
 import UserMenu from "./UserMenu";
 
 export default function Header() {
+  const pathname = usePathname();
+  const { loading, user, isAllowedUser } = useAuthUser();
+
+  if (pathname === "/login" || loading || !user || !isAllowedUser) return null;
   return (
     <header className="sticky top-0 z-50 border-b border-unit-border bg-white/95 text-foreground backdrop-blur-md">
 
@@ -30,29 +38,6 @@ export default function Header() {
 
         {/* ヘッダー右側 */}
         <nav className="flex items-center gap-3 md:gap-5">
-
-          {/* PC版のみマイページを表示 */}
-          <Link
-            href="/mypage"
-            className="hidden items-center gap-2 rounded-xl px-4 py-2 text-sm font-bold transition hover:bg-primary-light md:flex"
-          >
-            <svg
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.7"
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              className="h-5 w-5"
-              aria-hidden="true"
-            >
-              <circle cx="12" cy="8" r="4" />
-              <path d="M4 21v-2a8 8 0 0 1 16 0v2" />
-            </svg>
-
-            マイページ
-          </Link>
-
           {/* アカウント・ログアウト */}
           <div className="md:border-l md:border-unit-border md:pl-5">
             <UserMenu />

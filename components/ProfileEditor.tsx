@@ -1,11 +1,12 @@
 "use client";
-
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { useAuthUser } from "../hooks/useAuthUser";
 import { getUserProfile, saveUserProfile } from "../services/userService";
-import { uploadImageToCloudinary } from "../services/cloudinaryService";
+import { parseTags } from "../utils/tagUtils";
 import IconCropper from "./IconCropper";
-
+import ProfileLayout from "./ProfileLayout";
+import type { UserProfile } from "../types/user";
 const roleOptions = [
   "プログラマ",
   "2Dグラフィック",
@@ -39,242 +40,29 @@ const seminarOptions=[
   "山寺ゼミ",
 ];
 
-type ProfileEditorProps = {
-  onSaved?: () => void;
-};
 
-export default function ProfileEditor({ onSaved }: ProfileEditorProps) {
-  const { uid, email, photoURL } = useAuthUser();
-
-  const [name, setName] = useState("");
-  const [nickname, setNickname] = useState("");
-  const [grade, setGrade] = useState("");
-
-  const [roles, setRoles] = useState<string[]>([]);
-  const [otherRole, setOtherRole] = useState("");
-
-  const [tools, setTools] = useState("");
-  const [bio, setBio] = useState("");
-  const [iconUrl, setIconUrl] = useState("");
-  const [portfolioUrls, setPortfolioUrls] = useState(["", "", ""]);
-
-  const[seminar,setSeminar]=useState("");
-  const[shortBio,setShortBio]=useState("");
-
-  const [message, setMessage] = useState("");
-
-  const [isIconUploading, setIsIconUploading] = useState(false);
-
-  useEffect(() => {
-    const fetchProfile = async () => {
-      if (!uid) return;
-
-      const data = await getUserProfile(uid);
-
-      if (data) {
-        setName(data.name ?? "");
-        setNickname(data.nickname ?? "");
-        setGrade(data.grade ?? "");
-        setRoles(data.roles ?? []);
-        setOtherRole(data.otherRole ?? "");
-        setTools(data.tools ?? "");
-        setBio(data.bio ?? "");
-        setSeminar(data.seminar ?? "");
-        setShortBio(data.shortBio ?? "");
-        setIconUrl(data.iconUrl ?? photoURL ?? "");
-        setPortfolioUrls(data.portfolioUrls ?? ["", "", ""]);
-      } else {
-        setIconUrl(photoURL ?? "");
-      }
-    };
-
-    fetchProfile();
-  }, [uid, photoURL]);
-
-  const toggleRole = (role: string) => {
-    setRoles((current) =>
-      current.includes(role)
-        ? current.filter((item) => item !== role)
-        : [...current, role]
-    );
-  };
-
-  const saveProfile = async () => {
-    if (!uid) {
-      setMessage("ログインしてください。");
-      return;
-    }
-
-    await saveUserProfile({
-      uid,
-      email,
-      name,
-      nickname,
-      grade,
-      roles,
-      otherRole,
-      tools,
-      bio,
-      iconUrl,
-      portfolioUrls,
-      seminar,
-      shortBio,
-    });
-
-    setMessage("プロフィールを保存しました！");
-    onSaved?.();
-  };
-
-  return (
-    <section className="rounded-3xl border bg-white p-6 text-slate-950 shadow-sm">
-      <h2 className="mb-5 text-2xl font-black">プロフィール編集</h2>
-
-      <div className="mb-8">
-  <IconCropper
-    currentIconUrl={iconUrl}
-    onUploaded={(url) => {
-      setIconUrl(url);
-    }}
-  />
-</div>
-
-      <div className="grid gap-5 md:grid-cols-2">
-        <div>
-          <label className="mb-1 block text-sm font-bold">名前</label>
-          <input
-            className="w-full rounded-2xl border px-4 py-3 text-sm outline-none focus:border-slate-400"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            placeholder="例：津川 柚香"
-          />
-        </div>
-
-        <div>
-          <label className="mb-1 block text-sm font-bold">ニックネーム</label>
-          <input
-            className="w-full rounded-2xl border px-4 py-3 text-sm outline-none focus:border-slate-400"
-            value={nickname}
-            onChange={(e) => setNickname(e.target.value)}
-            placeholder="例：ゆず"
-          />
-        </div>
-
-        <div>
-          <label className="mb-1 block text-sm font-bold">学年</label>
-          <select
-            className="w-full rounded-2xl border px-4 py-3 text-sm outline-none focus:border-slate-400"
-            value={grade}
-            onChange={(e) => setGrade(e.target.value)}
-          >
-            <option value="">選択してください</option>
-            <option value="1年">1年</option>
-            <option value="2年">2年</option>
-            <option value="3年">3年</option>
-            <option value="4年">4年</option>
-          </select>
-        </div>
-
-        <div>
-  <label className="mb-1 block text-sm font-bold">
-    所属ゼミ
-  </label>
-
-  <select
-    className="w-full rounded-2xl border px-4 py-3 text-sm outline-none focus:border-slate-400"
-    value={seminar}
-    onChange={(e) => setSeminar(e.target.value)}
-  >
-    <option value="">選択してください</option>
-    {seminarOptions.map((option) => (
-      <option key={option} value={option}>
-        {option}
-      </option>
-    ))}
-  </select>
-</div>
-
-
-        <div>
-          <label className="mb-2 block text-sm font-bold">得意分野</label>
-          <div className="flex flex-wrap gap-2">
-            {roleOptions.map((role) => (
-              <button
-                key={role}
-                type="button"
-                onClick={() => toggleRole(role)}
-                className={`rounded-full px-4 py-2 text-sm font-bold transition ${
-                  roles.includes(role)
-                    ? "bg-slate-950 text-white"
-                    : "border bg-white text-slate-700"
-                }`}
-              >
-                {role}
-              </button>
-            ))}
-          </div>
-
-          {roles.includes("その他") && (
-            <input
-              className="mt-3 w-full rounded-2xl border px-4 py-3 text-sm outline-none focus:border-slate-400"
-              value={otherRole}
-              onChange={(e) => setOtherRole(e.target.value)}
-              placeholder="その他の得意分野を入力"
-            />
-          )}
-        </div>
-
-        <div className="md:col-span-2">
-          <label className="mb-1 block text-sm font-bold">使用ツール</label>
-          <input
-            className="w-full rounded-2xl border px-4 py-3 text-sm outline-none focus:border-slate-400"
-            value={tools}
-            onChange={(e) => setTools(e.target.value)}
-            placeholder="例：Unity, Blender, Figma"
-          />
-        </div>
-
-        <div className="md:col-span-2">
-          <label className="mb-1 block text-sm font-bold">ポートフォリオURL</label>
-          <div className="space-y-3">
-            {portfolioUrls.map((url, index) => (
-              <input
-                key={index}
-                className="w-full rounded-2xl border px-4 py-3 text-sm outline-none focus:border-slate-400"
-                value={url}
-                onChange={(e) => {
-                  const updated = [...portfolioUrls];
-                  updated[index] = e.target.value;
-                  setPortfolioUrls(updated);
-                }}
-                placeholder={`ポートフォリオURL ${index + 1}`}
-              />
-            ))}
-          </div>
-        </div>
-
-        <div className="md:col-span-2">
-          <label className="mb-1 block text-sm font-bold">一言・自己紹介</label>
-          <textarea
-            className="min-h-36 w-full rounded-2xl border px-4 py-3 text-sm outline-none focus:border-slate-400"
-            value={bio}
-            onChange={(e) => setBio(e.target.value)}
-            placeholder="制作したいジャンル、得意なこと、参加したい活動などを書いてください。"
-          />
-        </div>
-      </div>
-
-      <div className="mt-8 flex flex-wrap items-center gap-4">
-        <button
-          className="rounded-2xl bg-slate-950 px-6 py-3 font-bold text-white hover:bg-slate-800"
-          onClick={saveProfile}
-        >
-          保存する
-        </button>
-
-        {message && (
-          <p className="text-sm font-bold text-green-600">{message}</p>
-        )}
-      </div>
-    </section>
-  );
+const field = "w-full min-w-0 rounded-lg border border-unit-border bg-background px-2 py-1 text-base outline-none focus:border-unit-orange";
+export default function ProfileEditor({onSaved}: {onSaved?:()=>void}) {
+ const {uid,email,photoURL,isAllowedUser}=useAuthUser();
+ const router=useRouter();
+ const [draft,setDraft]=useState<UserProfile|null>(null);
+ const [original,setOriginal]=useState("");
+ const [error,setError]=useState("");
+ const [saving,setSaving]=useState(false);
+ const [crop,setCrop]=useState(false);
+ useEffect(()=>{if(!uid||!isAllowedUser)return;let active=true;setDraft(null);setError("");getUserProfile(uid).then(p=>{if(!active)return;const name=p?.nickname||p?.name||"";const d:UserProfile={uid,email,name,nickname:name,grade:p?.grade??"",seminar:p?.seminar??"",shortBio:p?.shortBio??"",roles:p?.roles??[],otherRole:p?.otherRole??"",tools:p?.tools??"",bio:p?.bio??"",iconUrl:p?.iconUrl||photoURL||"",portfolioUrls:Array.from({length:3},(_,i)=>p?.portfolioUrls?.[i]??"")};setDraft(d);setOriginal(JSON.stringify(d));}).catch(()=>{if(active)setError("プロフィールを取得できませんでした。");});return()=>{active=false;};},[uid,email,photoURL,isAllowedUser]);
+ const dirty=!!draft&&JSON.stringify(draft)!==original;
+ useEffect(()=>{if(!dirty)return;const warn=(e:BeforeUnloadEvent)=>{e.preventDefault();e.returnValue="";};window.addEventListener("beforeunload",warn);return()=>window.removeEventListener("beforeunload",warn);},[dirty]);
+ function cancel(){if(!saving&&(!dirty||window.confirm("変更を保存せずに戻りますか？")))router.push("/mypage");}
+ function change<K extends keyof UserProfile>(key:K,value:UserProfile[K]){setDraft(p=>p?{...p,[key]:value}:p);}
+ async function save(){if(!draft||saving||!isAllowedUser||draft.uid!==uid)return;const name=draft.nickname.trim();if(!name){setError("アカウント名を入力してください。");return;}if(draft.portfolioUrls.some(v=>v.trim()&&!/^https?:\/\//i.test(v.trim()))){setError("URLは https:// または http:// から入力してください。");return;}setSaving(true);setError("");try{await saveUserProfile({...draft,name,nickname:name,email,tools:parseTags(draft.tools).join(", "),portfolioUrls:draft.portfolioUrls.map(v=>v.trim())});setOriginal(JSON.stringify(draft));if(onSaved)onSaved();else router.replace("/mypage");}catch(e){console.error(e);setError("保存に失敗しました。もう一度お試しください。");}finally{setSaving(false);}}
+ return <><div className="mb-2 flex items-center gap-2"><button type="button" disabled={saving} onClick={cancel} className="h-10 w-10 shrink-0 rounded-lg border border-unit-border bg-white" aria-label="戻る">‹</button><h1 className="min-w-0 flex-1 text-base font-black">プロフィール編集</h1><button type="button" disabled={!draft||saving||crop} onClick={()=>void save()} className="min-h-10 shrink-0 rounded-lg bg-unit-orange px-4 text-sm font-bold disabled:opacity-50">{saving?"保存中...":"保存"}</button></div>
+ {draft?<fieldset disabled={saving} className="min-w-0 space-y-2"><ProfileLayout
+ avatar={<div className="w-[64px] shrink-0"><button type="button" onClick={()=>setCrop(v=>!v)} className="flex h-[64px] w-[64px] items-center justify-center overflow-hidden rounded-full bg-secondary-light text-xl font-bold text-[#356B6E]" aria-label="画像を変更">{draft.iconUrl?<img src={draft.iconUrl} alt="" className="h-full w-full object-cover"/>:draft.nickname.slice(0,1)||"?"}</button><button type="button" onClick={()=>setCrop(v=>!v)} className="min-h-8 w-full text-[11px] font-bold text-[#356B6E]">画像を変更</button></div>}
+ identity={<><label className="block text-xs font-bold">アカウント名<input className={field} value={draft.nickname} onChange={e=>change("nickname",e.target.value)}/></label><p className="break-all text-xs text-unit-muted">{email}</p><div className="grid grid-cols-[minmax(0,1fr)_minmax(0,1.5fr)] gap-1"><label className="text-xs">学年<select className={field} value={draft.grade} onChange={e=>change("grade",e.target.value)}><option value="">未設定</option>{["1年","2年","3年","4年"].map(v=><option key={v}>{v}</option>)}</select></label><label className="text-xs">所属ゼミ<select className={field} value={draft.seminar} onChange={e=>change("seminar",e.target.value)}><option value="">選択</option>{seminarOptions.map(v=><option key={v}>{v}</option>)}</select></label></div></>}
+ roles={<div className="space-y-1">{crop&&<div className="rounded-xl border border-unit-border p-2"><IconCropper currentIconUrl={draft.iconUrl} onUploaded={url=>{change("iconUrl",url);setCrop(false);}}/></div>}<p className="text-xs font-bold">得意分野</p><div className="flex flex-wrap gap-1">{Array.from(new Set([...roleOptions,...draft.roles])).map(r=><button key={r} type="button" aria-pressed={draft.roles.includes(r)} onClick={()=>change("roles",draft.roles.includes(r)?draft.roles.filter(v=>v!==r):[...draft.roles,r])} className={`min-h-8 rounded-md border px-2 text-xs font-bold ${draft.roles.includes(r)?"border-unit-teal bg-secondary-light text-[#356B6E]":"border-unit-border bg-background text-unit-muted"}`}>{r}</button>)}</div>{draft.roles.includes("その他")&&<input aria-label="その他の得意分野" className={field} value={draft.otherRole} onChange={e=>change("otherRole",e.target.value)}/>}</div>}
+ bio={<label className="block text-xs font-bold">自己紹介<textarea rows={2} className={field} value={draft.bio} onChange={e=>change("bio",e.target.value)}/></label>}
+ tools={<div className="space-y-1"><label className="block text-xs font-bold">使用ツール<input className={field} value={draft.tools} onChange={e=>change("tools",e.target.value)}/></label><p className="text-xs text-unit-muted">「、」「,」区切り</p><div className="flex flex-wrap gap-1">{parseTags(draft.tools).map(t=><span key={t} className="rounded-md bg-secondary-light px-1.5 py-0.5 text-xs text-[#356B6E]">#{t}</span>)}</div></div>}
+ portfolio={<div className="space-y-1 border-t border-unit-border pt-1.5"><p className="text-xs font-bold">ポートフォリオURL</p>{draft.portfolioUrls.map((v,i)=><input key={i} aria-label={`ポートフォリオURL ${i+1}`} className={field} type="url" placeholder={`URL ${i+1}`} value={v} onChange={e=>change("portfolioUrls",draft.portfolioUrls.map((u,j)=>i===j?e.target.value:u))}/>)}</div>}
+ /></fieldset>:!error&&<p className="py-8 text-center text-sm text-unit-muted">読み込み中...</p>}{error&&<p role="alert" className="mt-2 text-sm text-red-600">{error}</p>}</>;
 }

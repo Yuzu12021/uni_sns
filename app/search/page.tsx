@@ -1,0 +1,12 @@
+"use client";
+import {useState} from "react";
+import AuthGuard from "../../components/AuthGuard";
+import SearchFilterSection from "../../components/SearchFilterSection";
+import TimelineCards from "../../components/TimelineCards";
+import {useTimelineData} from "../../hooks/useTimelineData";
+import {useAuthUser} from "../../hooks/useAuthUser";
+import {completeMission} from "../../services/onboardingService";
+import {parseTags} from "../../utils/tagUtils";
+import {matches,tagsOf} from "../../utils/timelineSearch";
+function SearchContent(){const {uid,isAllowedUser}=useAuthUser();const {posts,works,loading,error}=useTimelineData();const [input,setInput]=useState("");const [keyword,setKeyword]=useState("");const [tab,setTab]=useState("all");const tags=parseTags([...posts,...works].flatMap(tagsOf)).slice(0,30);function search(value:string){const q=value.trim();setInput(q);setKeyword(q);if(q&&uid&&isAllowedUser)void completeMission(uid,"searchUsed").catch(console.error)}const items=(tab==="posts"?posts:tab==="works"?works:[...posts,...works]).filter(p=>matches(p,keyword));return <main className="mx-auto max-w-4xl space-y-3 px-3 pb-28 pt-3"><h1 className="text-lg font-bold">検索</h1><form className="flex gap-2" onSubmit={e=>{e.preventDefault();search(input)}}><SearchFilterSection keyword={input} setKeyword={v=>{setInput(v);if(!v)setKeyword("")}}/><button className="rounded-xl bg-unit-orange px-3 text-sm font-bold">検索</button></form>{loading?<p className="p-4 text-sm">読み込み中...</p>:error?<p role="alert" className="text-sm text-red-700">{error}</p>:keyword?<><div className="grid grid-cols-3 rounded-xl border border-unit-border bg-white p-1">{[["all","すべて"],["posts","募集"],["works","作品"]].map(([v,l])=><button key={v} aria-pressed={tab===v} onClick={()=>setTab(v)} className={`rounded-lg py-3 text-sm ${tab===v?"bg-primary-light font-bold":"text-unit-muted"}`}>{l}</button>)}</div><p className="text-xs text-unit-muted">{items.length}件</p><TimelineCards items={items}/></>:<section className="space-y-2"><h2 className="text-sm font-bold">タグから探す</h2><div className="flex flex-wrap gap-2">{tags.map(t=><button key={t} onClick={()=>search("#"+t)} className="rounded-full border border-unit-border bg-white px-3 py-2 text-sm text-[#356B6E]">#{t}</button>)}</div>{!tags.length&&<p className="text-sm text-unit-muted">タグはまだありません。</p>}</section>}</main>}
+export default function SearchPage(){return <AuthGuard><SearchContent/></AuthGuard>}

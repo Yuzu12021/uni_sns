@@ -16,7 +16,7 @@ export type MissionId =
   | "firstPost";
 
 export type OnboardingProgress = Partial<
-  Record<MissionId, boolean>
+  Record<MissionId | "dismissed", boolean>
 >;
 
 export const missions: {
@@ -32,7 +32,7 @@ export const missions: {
     description:
       "君はどんなことが得意かな？ プロフィールを登録して、制作仲間に自分のことを知ってもらおう！",
     buttonLabel: "プロフィールを編集する",
-    href: "/mypage?edit=true",
+    href: "/mypage/edit",
   },
   {
     id: "searchUsed",
@@ -73,12 +73,8 @@ export function getProfileRequirements(
 ) {
   return [
     {
-      label: "名前",
-      completed: Boolean(profile?.name?.trim()),
-    },
-    {
-      label: "ニックネーム",
-      completed: Boolean(profile?.nickname?.trim()),
+      label: "アカウント名",
+      completed: Boolean(profile?.nickname?.trim() || profile?.name?.trim()),
     },
     {
       label: "学年",
@@ -121,4 +117,11 @@ export async function completeMission(
     },
     { merge: true }
   );
+}
+
+export async function dismissOnboarding(uid: string) {
+  if (!uid) throw new Error("ログイン情報がありません。");
+  await setDoc(doc(db, "users", uid), {
+    onboarding: { dismissed: true },
+  }, { merge: true });
 }

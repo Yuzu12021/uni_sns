@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
 import Link from "next/link";
+import PostAuthor from "../../../components/PostAuthor";
+import { parseTags } from "../../../utils/tagUtils";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 
@@ -99,11 +101,7 @@ export default function WorkDetailPage() {
                     <p className="mb-2 text-sm font-bold text-slate-600">
                         この作品の制作者
                     </p>
-                    <Link
-                    href={`/users/${work.ownerId}`}
-                    className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-3 text-sm font-bold text-white transition hover:bg-indigo-700"
-                    >制作者のプロフィールを見る<span aria-hidden="true">→</span>
-                    </Link>
+                    <PostAuthor ownerId={work.ownerId} ownerEmail={work.ownerEmail} />
                 </div>
 
               <div className="mb-8 space-y-5 rounded-2xl border border-slate-200 bg-slate-50 p-5">
@@ -124,14 +122,14 @@ export default function WorkDetailPage() {
                   </div>
                 </div>
 
-                {work.tools.length > 0 && (
+                {parseTags(work.tools).length > 0 && (
                   <div>
                     <h2 className="mb-2 text-sm font-bold text-slate-600">
                       使用ツール
                     </h2>
 
                     <div className="flex flex-wrap gap-2">
-                      {work.tools.map((tool) => (
+                      {parseTags(work.tools).map((tool) => (
                         <span
                           key={tool}
                           className="rounded-full bg-blue-100 px-3 py-1 text-sm font-bold text-blue-700"

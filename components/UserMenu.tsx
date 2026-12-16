@@ -1,15 +1,29 @@
 
 "use client";
 
-import { useState } from "react";
+import Link from "next/link";
+import { doc, onSnapshot } from "firebase/firestore";
+import { useEffect, useState } from "react";
 import { signOut } from "firebase/auth";
 import { useRouter } from "next/navigation";
-import { auth } from "../lib/firebase";
+import { auth, db } from "../lib/firebase";
 import { useAuthUser } from "../hooks/useAuthUser";
 
 export default function UserMenu() {
   const router = useRouter();
-  const { email } = useAuthUser();
+  const { email, uid, photoURL, isAllowedUser } = useAuthUser();
+  const [profileIcon, setProfileIcon] = useState("");
+  const [failedUrls, setFailedUrls] = useState<string[]>([]);
+  useEffect(() => {
+    setProfileIcon("");
+    setFailedUrls([]);
+    if (!uid || !isAllowedUser) return;
+    return onSnapshot(doc(db, "users", uid), (snapshot) => {
+      setProfileIcon(snapshot.data()?.iconUrl || "");
+      setFailedUrls([]);
+    }, (err) => { console.error(err); setProfileIcon(""); });
+  }, [uid, isAllowedUser]);
+  const icon = [profileIcon, photoURL].find(url => url && !failedUrls.includes(url));
 
   const [isLoggingOut, setIsLoggingOut] = useState(false);
 
@@ -26,7 +40,7 @@ export default function UserMenu() {
       setIsLoggingOut(true);
 
       await signOut(auth);
-      router.push("/login");
+      router.replace("/login");
     } catch (error) {
       console.error("ログアウトに失敗しました:", error);
       window.alert("ログアウトに失敗しました。");
@@ -41,25 +55,14 @@ export default function UserMenu() {
     <div className="flex items-center gap-3">
 
       {/* アカウントアイコン */}
-      <div
-        title={email}
-        aria-label="ログイン中のアカウント"
-        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-secondary-light text-[#356B6E] md:h-10 md:w-10"
-      >
-        <svg
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.7"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          className="h-5 w-5"
-          aria-hidden="true"
-        >
-          <circle cx="12" cy="8" r="4" />
-          <path d="M4 21v-2a8 8 0 0 1 16 0v2" />
-        </svg>
-      </div>
+      <Link href="/mypage" aria-label="マイページ" title="マイページ"
+        className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full border border-unit-border bg-secondary-light text-[#356B6E] hover:border-unit-teal">
+        {icon ? (
+          <img src={icon} alt="" referrerPolicy="no-referrer" className="h-full w-full object-cover" onError={() => setFailedUrls(prev => [...prev, icon])} />
+        ) : (
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" className="h-5 w-5" aria-hidden="true"><circle cx="12" cy="8" r="4" /><path d="M4 21v-2a8 8 0 0 1 16 0v2" /></svg>
+        )}
+      </Link>
 
       {/* ログアウトボタン */}
       <button

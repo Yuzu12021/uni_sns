@@ -123,6 +123,7 @@ export function useOnboarding() {
   return {
     uid,
     profile,
+    dismissed: progress.dismissed === true,
     progress,
     loading: authLoading || loading,
     error,

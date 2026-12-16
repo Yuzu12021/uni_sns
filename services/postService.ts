@@ -1,3 +1,4 @@
+import { parseTags } from "../utils/tagUtils";
 import {
   addDoc,
   collection,
@@ -94,6 +95,8 @@ type CreatePostInput = {
 export async function createPost(data: CreatePostInput) {
   await addDoc(collection(db, "posts"), {
     ...data,
+    genre: parseTags(data.genre).join(", "),
+    tools: parseTags(data.tools).join(", "),
 
     status: "募集中",
 
@@ -119,6 +122,8 @@ export async function updatePost(id: string, data: UpdatePostInput) {
 
   await updateDoc(postRef, {
     ...data,
+    genre: parseTags(data.genre).join(", "),
+    tools: parseTags(data.tools).join(", "),
     updatedAt: serverTimestamp(),
   });
 }

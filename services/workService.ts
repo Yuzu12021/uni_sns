@@ -1,3 +1,4 @@
+import { parseTags } from "../utils/tagUtils";
 
 import {
   addDoc,
@@ -31,6 +32,7 @@ type CreateWorkInput = {
 export async function createWork(data: CreateWorkInput) {
   const docRef = await addDoc(collection(db, "works"), {
     ...data,
+    tools: parseTags(data.tools),
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   });
@@ -105,6 +107,7 @@ export async function updateWork(
 
   await updateDoc(workRef, {
     ...data,
+    tools: parseTags(data.tools),
     updatedAt: serverTimestamp(),
   });
 }

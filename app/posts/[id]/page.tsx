@@ -19,6 +19,8 @@ import {
   closePost,
   deletePost,
 } from "../../../services/postService";
+import { parseTags } from "../../../utils/tagUtils";
+import PostOwnerMenu from "../../../components/PostOwnerMenu";
 import PostAuthor from "../../../components/PostAuthor";
 import DescriptionRenderer from "../../../components/DescriptionRenderer";
 import Link from "next/link";
@@ -36,6 +38,10 @@ export default function PostDetailPage() {
   const [loading, setLoading] = useState(true);
   const [applyMessage, setApplyMessage] = useState("");
   const [isApplied, setIsApplied] = useState(false);
+  const [checking, setChecking] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [checkError, setCheckError] = useState(false);
+  const [applicationError, setApplicationError] = useState(false);
 
   const isOwner = post?.ownerId === uid;
   const router = useRouter();
@@ -70,29 +76,33 @@ export default function PostDetailPage() {
   }, [uid, isAllowedUser, loading, post]);
 
   useEffect(() => {
-    const checkApplied = async () => {
-      if (!uid || !postId) return;
-
-      const applied = await hasAlreadyApplied(postId, uid);
-      setIsApplied(applied);
-    };
-
-    checkApplied();
-  }, [postId, uid]);
+    let active = true;
+    setChecking(true); setIsApplied(false); setCheckError(false); setApplyMessage("");
+    if (!uid || !postId || !post || post.id !== postId || isOwner || !isAllowedUser) return;
+    void hasAlreadyApplied(postId, uid).then(value => { if (active) setIsApplied(value); })
+      .catch(error => { console.error(error); if (active) setCheckError(true); })
+      .finally(() => { if (active) setChecking(false); });
+    return () => { active = false; };
+  }, [postId, uid, post, isOwner, isAllowedUser]);
 
   useEffect(() => {
-  const fetchApplications = async () => {
-    if (!postId) return;
+    let active = true;
+    setApplications([]); setApplicationError(false);
+    if (!postId || !isOwner || !isAllowedUser || post?.id !== postId) return;
+    void getApplicationsByPostId(postId).then(data => { if (active) setApplications(data as Application[]); })
+      .catch(error => { console.error(error); if (active) setApplicationError(true); });
+    return () => { active = false; };
+  }, [postId, isOwner, isAllowedUser, post?.id]);
 
-    const data = await getApplicationsByPostId(postId);
-    setApplications(data as Application[]);
-  };
-
-  fetchApplications();
-}, [postId]);
+  useEffect(()=>{
+    if(loading||!post||!isOwner||window.location.hash!=="#applicants")return;
+    const frame=requestAnimationFrame(()=>document.getElementById("applicants")?.scrollIntoView());
+    return ()=>cancelAnimationFrame(frame);
+  },[loading,post,isOwner]);
 
   const handleApply = async () => {
-    if (!post || !uid || !email) {
+    if (busy || checking || checkError || isApplied) return;
+    if (!post || !uid || !email || !isAllowedUser) {
       setApplyMessage("ログイン情報を確認できませんでした。");
       return;
     }
@@ -106,6 +116,8 @@ export default function PostDetailPage() {
       setApplyMessage("この募集は終了しています。");
       return;
     }
+    setBusy(true);
+    try {
     const alreadyApplied = await hasAlreadyApplied(postId, uid);
 
     if (alreadyApplied) {
@@ -123,191 +135,56 @@ export default function PostDetailPage() {
 
     setIsApplied(true);
     setApplyMessage("応募しました！");
+    } catch (error) { console.error(error); setApplyMessage("応募に失敗しました。再度お試しください。"); } finally { setBusy(false); }
 
   };
 
   const handleClosePost = async () => {
-  if (!post || !isOwner) return;
+    if (!post || !isOwner || !isAllowedUser || busy || isClosed) return;
+    if (!window.confirm("募集を終了しますか？")) return;
+    setBusy(true);
+    try { await closePost(postId, "manual"); setPost({...post, status: "応募終了"}); }
+    catch (error) { console.error(error); setApplyMessage("募集の終了に失敗しました。"); }
+    finally { setBusy(false); }
+  };
+  const handleDeletePost = async () => {
+    if (!post || !isOwner || !isAllowedUser || busy || !window.confirm("この投稿を削除しますか？")) return;
+    setBusy(true);
+    try { await deletePost(postId); router.push("/"); }
+    catch (error) { console.error(error); setApplyMessage("投稿の削除に失敗しました。"); }
+    finally { setBusy(false); }
+  };
 
-  await closePost(postId, "manual");
-
-  setPost({
-    ...post,
-    status: "応募終了",
-  });
-};
-
-const handleDeletePost = async () => {
-  if (!post || !isOwner) return;
-
-  const ok = window.confirm("この投稿を削除しますか？");
-
-  if (!ok) return;
-
-  await deletePost(postId);
-
-  router.push("/");
-};
-
-
-  if (loading) {
-    return (
-      <AuthGuard>
-        <main className="mx-auto max-w-4xl px-6 py-10">
-          <p>読み込み中...</p>
-        </main>
-      </AuthGuard>
-    );
-  }
-
-  if (!post) {
-    return (
-      <AuthGuard>
-        <main className="mx-auto max-w-4xl px-6 py-10">
-          <p>投稿が見つかりませんでした。</p>
-        </main>
-      </AuthGuard>
-    );
-  }
-  
+  if (loading || !post || post.id !== postId) return <AuthGuard><main className="mx-auto max-w-3xl px-3 py-4 text-sm text-unit-muted">{loading ? "読み込み中..." : "投稿が見つかりませんでした。"}</main></AuthGuard>;
+  const genres = parseTags(post.genre);
+  const tools = parseTags(post.tools);
+  const buttonLabel = isClosed ? "応募終了" : checking ? "応募状況を確認中..." : checkError ? "応募状況を確認できません" : isApplied ? "応募済み" : busy ? "応募中..." : "この募集に応募する";
   return (
     <AuthGuard>
-      <main className="mx-auto max-w-4xl px-6 py-10 text-slate-950">
-        <section className="overflow-hidden rounded-3xl border bg-white shadow-sm">
-          <div className="relative aspect-[16/6] bg-gradient-to-br from-slate-900 to-slate-700">
-            <span
-              className={`absolute left-5 top-5 rounded-full px-4 py-2 text-sm font-bold text-white ${
-                isClosed ? "bg-red-600" : "bg-blue-600"
-              }`}
-            >
-              {isClosed ? "応募終了" : "募集中"}
-            </span>
+      <main className={`mx-auto max-w-3xl px-3 pt-2 text-foreground sm:px-6 ${isOwner ? "pb-24" : "pb-44"}`}>
+        <div className="relative mb-2 flex items-center justify-between">
+          <Link href="/" className="flex min-h-11 items-center gap-1 text-sm font-medium text-unit-muted"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className="h-5 w-5" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg>募集一覧</Link>
 
-            <div className="absolute inset-0 flex items-center justify-center text-7xl text-white/80">
-              🎮
-            </div>
+        </div>
+        <article className="space-y-4 rounded-2xl border border-unit-border bg-white p-3 sm:p-5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="min-w-0 flex-1"><PostAuthor ownerId={post.ownerId} ownerEmail={post.ownerEmail}/></div>
+            <span className={`shrink-0 rounded-full px-2.5 py-1.5 text-xs font-bold ${isClosed?"bg-red-50 text-red-700":"bg-primary-light text-[#B94B00]"}`}>{isClosed?"応募終了":"募集中"}</span>
+            {isOwner&&isAllowedUser&&<PostOwnerMenu id={postId} closed={isClosed} busy={busy} onClosePost={()=>void handleClosePost()} onDeletePost={()=>void handleDeletePost()} onApplicants={()=>document.getElementById("applicants")?.scrollIntoView({behavior:"smooth"})}/>}
           </div>
-
-          <div className="p-6 md:p-8">
-            <div className="mb-4 flex flex-wrap gap-2">
-              <span className="rounded-full bg-slate-100 px-3 py-1 text-sm font-bold text-slate-600">
-                {post.genre}
-              </span>
-
-              {post.roles.map((role) => (
-                <RoleBadge key={role} role={role} />
-              ))}
-            </div>
-
-            <h1 className="mb-4 text-3xl font-bold leading-tight text-slate-950 md:text-4xl">
-              {post.title}
-            </h1>
-
-            <div className="mb-8 grid gap-3 text-sm font-medium text-slate-600 md:grid-cols-3">
-              <div className="rounded-2xl bg-slate-50 p-4">
-                👥 募集人数：{post.neededCount || "未設定"}
-              </div>
-
-              <div className="rounded-2xl bg-slate-50 p-4">
-                📅 締切：{post.deadline || "未設定"}
-              </div>
-
-              <div className="rounded-2xl bg-slate-50 p-4">
-                🛠 使用ツール：{post.tools || "未設定"}
-              </div>
-            </div>
-
-            <section className="mb-8">
-              <h2 className="mb-3 text-xl font-bold text-slate-950">
-                制作内容
-              </h2>
-
-              <DescriptionRenderer content={post.description} />
-            </section>
-
-            <section className="mb-8 rounded-2xl bg-slate-50 p-5">
-              <h2 className="mb-3 text-lg font-black">投稿者</h2>
-
-              <PostAuthor
-                ownerId={post.ownerId}
-                ownerEmail={post.ownerEmail}
-              />
-            </section>
-
-            {isOwner && (
-              <section className="mb-8 rounded-2xl border bg-white p-5">
-                <h2 className="mb-3 text-lg font-black">
-                  投稿管理
-                </h2>
-
-                <div className="flex flex-wrap gap-3">
-                  <Link
-                    href={`/posts/${postId}/edit`}
-                    className="rounded-2xl bg-slate-950 px-5 py-3 font-bold text-white"
-                  >
-                    投稿を編集する
-                  </Link>
-
-                  <button
-                    onClick={handleClosePost}
-                    disabled={isClosed}
-                    className={`rounded-2xl px-5 py-3 font-bold text-white ${
-                      isClosed
-                        ? "bg-slate-400"
-                        : "bg-amber-500"
-                    }`}
-                  >
-                    {isClosed ? "応募終了済み" : "応募を終了する"}
-                  </button>
-
-                  <button
-                    onClick={handleDeletePost}
-                    className="rounded-2xl bg-red-600 px-5 py-3 font-bold text-white"
-                  >
-                    投稿を削除する
-                  </button>
-                </div>
-              </section>
-            )}
-
-            {!isOwner && (
-              <>
-                <button
-                  onClick={handleApply}
-                  disabled={isApplied || isClosed}
-                  className={`w-full rounded-2xl px-6 py-4 font-bold text-white ${
-                    isClosed
-                      ? "bg-red-400"
-                      : isApplied
-                      ? "bg-slate-400"
-                      : "bg-slate-950 hover:bg-slate-800"
-                  }`}
-                >
-                  {isClosed
-                    ? "応募終了"
-                    : isApplied
-                    ? "応募済み"
-                    : "この募集に応募する"}
-                </button>
-
-                {applyMessage && (
-                  <p className="mt-3 text-sm font-bold text-slate-600">
-                    {applyMessage}
-                  </p>
-                )}
-              </>
-            )}
-
-            {isOwner && (
-              <ApplicationList
-                applications={applications}
-                postId={postId}
-                postTitle={post.title}
-                ownerId={post.ownerId}
-              />
-            )}
+          <div className="space-y-2"><h1 className="break-words text-xl font-black leading-snug sm:text-2xl">{post.title}</h1>
+            {genres.length>0 && <div className="flex flex-wrap gap-1.5">{genres.map(tag=><span key={tag} className="break-all rounded-md bg-primary-light px-2 py-1 text-xs text-[#B94B00]">#{tag}</span>)}</div>}
           </div>
-        </section>
+          <section className="space-y-2 border-t border-unit-border pt-3"><h2 className="text-sm font-bold">募集条件</h2>
+            <div className="space-y-3 rounded-xl bg-background p-3">
+              <div><p className="mb-1.5 text-xs text-unit-muted">募集職種</p><div className="flex flex-wrap gap-1.5">{post.roles.map(role=><RoleBadge key={role} role={role}/>)}</div></div>
+              <dl className="space-y-2 border-t border-unit-border pt-2 text-sm"><div className="flex justify-between gap-2"><dt className="text-unit-muted">募集人数</dt><dd className="font-bold">{post.neededCount||"未設定"}</dd></div><div className="flex justify-between gap-2"><dt className="text-unit-muted">応募締切</dt><dd className="font-bold">{post.deadline||"未設定"}</dd></div></dl>
+              <div className="border-t border-unit-border pt-2"><p className="mb-1.5 text-xs text-unit-muted">使用ツール</p><div className="flex flex-wrap gap-1.5">{tools.length?tools.map(tag=><span key={tag} className="break-all rounded-md bg-secondary-light px-2 py-1 text-xs text-[#356B6E]">#{tag}</span>):<span className="text-xs text-unit-muted">未設定</span>}</div></div>
+            </div>
+          </section>
+          <section className="space-y-2"><h2 className="text-sm font-bold">制作内容</h2><div className="min-w-0 break-words text-sm leading-relaxed [&_img]:h-auto [&_img]:max-w-full [&_img]:rounded-lg [&_pre]:overflow-x-auto"><DescriptionRenderer content={post.description}/></div></section>
+        </article>
+        {isOwner ? <section id="applicants" className="mt-3 scroll-mt-24 rounded-2xl border border-unit-border bg-white p-3 sm:p-5">{applyMessage && <p role="status" className="mb-2 text-sm">{applyMessage}</p>}{applicationError?<p role="alert" className="text-sm text-red-700">応募者一覧を取得できませんでした。</p>:<ApplicationList applications={applications} postId={postId} postTitle={post.title} ownerId={post.ownerId}/>}</section> : <div className="fixed inset-x-0 bottom-[calc(72px+env(safe-area-inset-bottom))] z-[55] border-t border-unit-border bg-white/95 px-3 py-2 backdrop-blur md:bottom-[96px]"><div className="mx-auto max-w-3xl space-y-1 sm:px-3">{(applyMessage||checkError)&&<p role="status" className="text-center text-xs text-unit-muted">{checkError?"ページを再読み込みしてください。":applyMessage}</p>}<button type="button" disabled={isClosed||checking||checkError||isApplied||busy} onClick={handleApply} className="min-h-12 w-full rounded-xl bg-unit-orange px-4 py-3 text-sm font-bold disabled:bg-background disabled:text-unit-muted">{buttonLabel}</button></div></div>}
       </main>
     </AuthGuard>
   );

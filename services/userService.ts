@@ -1,4 +1,3 @@
-
 import { doc, getDoc, setDoc } from "firebase/firestore";
 import { db } from "../lib/firebase";
 import { UserProfile } from "../types/user";
@@ -15,12 +14,8 @@ export async function getUserProfile(uid: string) {
 }
 
 export async function saveUserProfile(profile: UserProfile) {
-  await setDoc(
-    doc(db, "users", profile.uid),
-    {
-      ...profile,
-      updatedAt: new Date(),
-    },
-    { merge: true }
-  );
+  await setDoc(doc(db, "users", profile.uid), {
+    ...profile,
+    updatedAt: new Date(),
+  }, { merge: true });
 }

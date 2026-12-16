@@ -75,3 +75,7 @@ export async function createApplication(data: CreateApplicationInput) {
     createdAt: serverTimestamp(),
   });
 }
+export async function getApplicationsByApplicantId(uid:string) {
+ const snapshot=await getDocs(query(collection(db,"applications"),where("applicantId","==",uid)));
+ return snapshot.docs.map(item=>({id:item.id,...item.data()}));
+}

@@ -3,9 +3,12 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { dismissOnboarding } from "../services/onboardingService";
 import { useOnboarding } from "../hooks/useOnboarding";
 export default function UniTGuide() {
   const {
+    uid,
+    dismissed,
     loading,
     error,
     progress,
@@ -20,6 +23,17 @@ export default function UniTGuide() {
 
   const [showPostOptions, setShowPostOptions] = useState(false);
 
+  const [isDismissing, setIsDismissing] = useState(false);
+  const [dismissError, setDismissError] = useState("");
+  async function closeGuide() {
+    if (!uid || !allCompleted || isDismissing) return;
+    setIsDismissing(true);
+    setDismissError("");
+    try { await dismissOnboarding(uid); }
+    catch (err) { console.error(err); setDismissError("非表示にできませんでした。再度お試しください。"); }
+    finally { setIsDismissing(false); }
+  }
+  if (!loading && allCompleted && dismissed) return null;
   if (loading) {
     return (
       <section className="animate-pulse rounded-2xl border border-unit-border bg-white p-4">
@@ -45,7 +59,13 @@ export default function UniTGuide() {
           <span className="shrink-0 text-[10px] font-bold text-[#79501C]">
             {completedCount} / {totalCount} CLEAR
           </span>
-
+          {allCompleted && (
+            <button type="button" onClick={closeGuide} disabled={isDismissing}
+              aria-label="スタートガイドを閉じる" title="スタートガイドを閉じる"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[#79501C] hover:bg-white/60 disabled:opacity-50">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" className="h-5 w-5" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18" /></svg>
+            </button>
+          )}
         </div>
 
         <h2 className="mt-2 text-base font-black">
@@ -72,6 +92,7 @@ export default function UniTGuide() {
 
       <div className="space-y-4 p-4">
 
+        {dismissError && <p role="alert" className="text-xs text-red-600">{dismissError}</p>}
         {error && (
           <p
             role="alert"
@@ -145,36 +166,7 @@ export default function UniTGuide() {
 {currentMission.id === "searchUsed" ? (
   <button
     type="button"
-    onClick={() => {
-      const isMobile = window.matchMedia(
-        "(max-width: 767px)"
-      ).matches;
-
-      if (isMobile) {
-        window.dispatchEvent(
-          new Event("unit:open-search")
-        );
-      } else {
-        const searchInput = document.getElementById(
-          "unit-keyword-search"
-        );
-
-        if (searchInput && searchInput.getClientRects().length > 0) {
-          searchInput.scrollIntoView({
-            behavior: "smooth",
-            block: "center",
-          });
-
-          searchInput.focus({
-            preventScroll: true,
-          });
-        } else {
-          window.dispatchEvent(
-            new Event("unit:open-search")
-          );
-        }
-      }
-    }}
+    onClick={() => window.dispatchEvent(new Event("unit:open-search"))}
     className="flex w-full items-center justify-center gap-2 rounded-xl bg-unit-orange px-3 py-3 text-center text-xs font-bold transition hover:bg-unit-deep-orange"
   >
     {currentMission.buttonLabel}
