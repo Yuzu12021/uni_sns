@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import RichTextEditor from "./RichTextEditor";
+import { postImages, validThumbnail } from "../utils/postPreview";
 import { parseTags } from "../utils/tagUtils";
 import type { Post } from "../types/post";
 
@@ -15,7 +16,7 @@ const roleOptions = [
 
 const countOptions = ["1人", "2人", "3人", "4人", "5人以上"];
 
-export type RecruitmentValues = Pick<Post, "title" | "description" | "genre" | "tools" | "neededCount" | "deadline" | "roles">;
+export type RecruitmentValues = Pick<Post, "title" | "description" | "genre" | "tools" | "neededCount" | "deadline" | "roles" | "thumbnailUrl">;
 
 type Props = { initial?: RecruitmentValues; mode: "new" | "edit"; onSave: (values: RecruitmentValues) => Promise<void>; onCancel: () => void };
 
@@ -24,6 +25,8 @@ export default function RecruitmentForm({ initial, mode, onSave, onCancel }: Pro
 
   const [title, setTitle] = useState(initial?.title ?? "");
   const [description, setDescription] = useState(initial?.description ?? "");
+  const [thumbnailUrl, setThumbnailUrl] = useState(initial?.thumbnailUrl ?? "");
+  const images = postImages(description);
   const [genre, setGenre] = useState(initial?.genre ?? "");
   const [tools, setTools] = useState(initial?.tools ?? "");
   const [neededCount, setNeededCount] = useState(initial?.neededCount ?? "");
@@ -59,7 +62,7 @@ export default function RecruitmentForm({ initial, mode, onSave, onCancel }: Pro
     try {
       setIsSubmitting(true);
       setMessage("");
-      await onSave({ title: title.trim(), description, genre: parseTags(genre).join(", "), roles, tools: parseTags(tools).join(", "), neededCount, deadline });
+      await onSave({ title: title.trim(), description, genre: parseTags(genre).join(", "), roles, tools: parseTags(tools).join(", "), neededCount, deadline, thumbnailUrl: validThumbnail(description, thumbnailUrl) });
     } catch (error) {
       console.error("募集投稿エラー:", error);
       setMessage(error instanceof Error ? error.message : "保存に失敗しました。もう一度お試しください。");
@@ -100,7 +103,8 @@ export default function RecruitmentForm({ initial, mode, onSave, onCancel }: Pro
             </label>
             <RichTextEditor
             value={description}
-            onChange={setDescription}/>
+            onChange={value=>{setDescription(value);setThumbnailUrl(old=>validThumbnail(value,old));}}/>
+            {images.length>0 && <div className="mt-2 space-y-2"><p className="text-xs font-bold">サムネイル（任意・1枚）</p><div className="grid grid-cols-2 gap-2">{images.map(image=><button type="button" key={image.url} aria-pressed={thumbnailUrl===image.url} onClick={()=>setThumbnailUrl(old=>old===image.url?"":image.url)} className={`overflow-hidden rounded-lg border text-xs ${thumbnailUrl===image.url?"border-unit-orange bg-primary-light":"border-unit-border"}`}><img src={image.url} alt={image.alt||"本文画像"} className="aspect-video w-full object-cover"/><span className="block p-2">{thumbnailUrl===image.url?"✓ 設定済み（解除）":"サムネイルに設定"}</span></button>)}</div></div>}
           </div>
 
           <div>

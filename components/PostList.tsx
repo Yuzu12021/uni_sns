@@ -175,6 +175,8 @@ export default function PostList({
               key={post.id}
               id={post.id}
               title={post.title}
+              description={post.description}
+              thumbnailUrl={post.thumbnailUrl}
               genre={post.genre}
               tools={post.tools}
               roles={post.roles}
